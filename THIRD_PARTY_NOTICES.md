@@ -1,0 +1,84 @@
+# Source acknowledgments
+
+The point-target implementations follow [Bai et al.](https://doi.org/10.1109/GLOBECOM59602.2025.11432274)
+and Liping Bai's
+[BPTargetHandover](https://github.com/BaiLiping/BPTargetHandover/tree/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd)
+(Copyright © 2025 Liping Bai, MIT). That project credits
+[Meyer et al.](https://github.com/meyer-ucsd/MTT-PIEEE-18).
+The implementation here shares the association and existence updates across
+the two state representations. The [filter guide](docs/filters.md) explains
+the numerical and modeling choices.
+
+The planar scenarios, GOSPA implementation, tests, packaging and plotting
+workflow adapt [RFS Filters](https://github.com/BaiLiping/RFS_Filters/tree/917907794d6a62484ca12aa8d18f3ce591d93402)
+(Copyright © 2022–2026 Liping Bai, MIT). The [project license](LICENSE)
+contains the MIT terms. The extended filter uses the individual-return
+association model of [Meyer and Williams](https://arxiv.org/abs/2103.11279)
+with analytical Gaussian and inverse-Wishart updates.
+
+## Neural enhanced belief propagation
+
+The graph network and two-pass update adapt Mingchao Liang's
+[NEBPMOT](https://github.com/Peterbotliang/NEBPMOT/tree/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea),
+in particular the directed edge and node operations in `utils/gnn.py` and
+the correction of the association factors in `utils/sequential_bp.py`.
+This project trains its own weights on simulated measurements.
+The following notice applies to the upstream work.
+
+```text
+MIT License
+
+Copyright (c) 2025 Mingchao Liang
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## MATLAB tracking reference
+
+The original RFS Filters project credited Ángel F. García-Fernández's
+[MTT](https://github.com/Agarciafernandez/MTT) for its MATLAB-to-Python
+translation. We retain the [upstream notice](https://github.com/Agarciafernandez/MTT/blob/master/license.txt)
+here to acknowledge that lineage.
+
+```text
+Copyright (c) 2019, Angel F. Garcia-Fernandez
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in
+      the documentation and/or other materials provided with the distribution
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+```

@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use BP Filters in research, please cite this software and the underlying methods in the filter guide."
+type: software
+title: "BP Filters"
+authors:
+  - family-names: Bai
+    given-names: Liping
+license: MIT
+repository-code: "https://github.com/BaiLiping/BP_Filters"
+keywords:
+  - multi-object tracking
+  - belief propagation
+  - data association
+  - particle filtering

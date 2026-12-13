@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bp-filters"
+version = "0.1.0"
+description = "Belief propagation for point and extended target tracking"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+authors = [{name = "Liping Bai"}]
+dependencies = ["numpy>=1.23", "scipy>=1.10"]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.10"]
+train = ["torch>=2.1"]
+dev = ["pytest>=7", "ruff>=0.9", "build>=1.2"]
+
+[project.urls]
+Repository = "https://github.com/BaiLiping/BP_Filters"
+
+[project.scripts]
+bp-simulate = "bp_filters.simulation.__main__:main"
+
+[tool.setuptools]
+include-package-data = false
+packages = ["bp_filters", "bp_filters.filters", "bp_filters.util", "bp_filters.simulation"]
+
+[tool.setuptools.package-dir]
+"bp_filters.simulation" = "simulation"
+
+[tool.setuptools.package-data]
+"bp_filters.filters" = ["weights.npz"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 96
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["bp_filters.model.Model", "bp_filters.model.BPParameters", "bp_filters.model.Radar", "bp_filters.model.ExtendedModel"]
