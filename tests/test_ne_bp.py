@@ -57,15 +57,16 @@ def test_two_pass_iteration_cap_is_visible():
     assert t.iterations == 2 and not t.converged
 
 
-def test_numpy_inference_matches_torch_training_network(tmp_path):
+@pytest.mark.parametrize("dimensions", [2, 3])
+def test_numpy_inference_matches_torch_training_network(tmp_path, dimensions):
     torch = pytest.importorskip("torch")
     from training.train_ne_bp import Network, example
 
     torch.manual_seed(8)
-    net = Network().eval()
+    net = Network(dimensions).eval()
     net.save(tmp_path / "network.npz")
-    numpy_net = GraphNetwork(tmp_path / "network.npz")
-    inputs = example(np.random.default_rng(42))[:6]
+    numpy_net = GraphNetwork(tmp_path / "network.npz", dimensions)
+    inputs = example(np.random.default_rng(42), dimensions)[:6]
     actual = numpy_net.forward(*inputs)
     tensors = [torch.as_tensor(a[None], dtype=torch.float32) for a in inputs]
     with torch.no_grad():

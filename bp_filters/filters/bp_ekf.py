@@ -19,11 +19,12 @@ class BPEKF(PointBP):
 
     def alternatives(self, state: State, scan: Observations, gate: Gate) -> Alternatives:
         h, s = gate.jacobian, gate.covariance
-        likelihood = np.exp(-0.5 * gate.distance_sq) / (2 * np.pi * np.sqrt(np.linalg.det(s)))
+        normalizer = (2 * np.pi) ** (self.model.dimensions / 2) * np.sqrt(np.linalg.det(s))
+        likelihood = np.exp(-0.5 * gate.distance_sq) / normalizer
         gain = np.linalg.solve(s, h @ state.covariance).T
         shifts = gate.innovation @ gain.T
         # Joseph form, shared by all detections at this linearization.
-        residual = np.eye(4) - gain @ h
+        residual = np.eye(len(state.mean)) - gain @ h
         updated = residual @ state.covariance @ residual.T + gain @ scan.noise @ gain.T
 
         def combine(miss: float, hits: np.ndarray) -> State:

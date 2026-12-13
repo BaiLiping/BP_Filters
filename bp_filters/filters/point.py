@@ -46,13 +46,19 @@ class PointBP(ABC):
 
     def __init__(
         self,
-        model: Model = Model(),
+        model: Model | None = None,
         *,
-        params: BPParameters = BPParameters(),
+        params: BPParameters | None = None,
         radar: Radar | None = None,
     ):
+        if model is None:
+            model = Model(dimensions=radar.dimensions if radar is not None else 2)
+        if radar is not None and radar.dimensions != model.dimensions:
+            raise ValueError("Radar position must match model dimensions")
         self.model = model
-        self.params = params
+        self.params = (
+            BPParameters.for_dimensions(model.dimensions) if params is None else params
+        )
         self.radar = radar
         self.tracks: list[Track] = []
         self.ids = count(1)
@@ -63,8 +69,9 @@ class PointBP(ABC):
 
     def step(self, detections: Sequence[Observation], dt: float = 1.0) -> list[Estimate]:
         """Predict, form measurement hypotheses, pass messages and report surviving tracks."""
-        scan = Observations(world_detections(detections, self.radar), self.model, self.radar)
-        transition, noise = motion(dt, self.model.acceleration_std)
+        d = self.model.dimensions
+        scan = Observations(world_detections(detections, self.radar, d), self.model, self.radar)
+        transition, noise = motion(dt, self.model.acceleration_std, d)
         self.tracks = [
             Track(
                 t.track_id,
@@ -79,7 +86,7 @@ class PointBP(ABC):
         return self.extract_states()
 
     def step_polar(self, measurements: ArrayLike, dt: float = 1.0) -> list[Estimate]:
-        """Accept the source tracker format with range and bearing rows."""
+        """Accept range (m), azimuth (degrees) and optional elevation (degrees) rows."""
         if self.radar is None:
             raise ValueError("Pass radar=Radar(...) when constructing a polar tracker")
         return self.step(self.radar.detections(measurements), dt)

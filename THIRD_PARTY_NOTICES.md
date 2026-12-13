@@ -72,8 +72,9 @@ SOFTWARE.
 
 The planar scenarios, GOSPA implementation, tests, packaging and plotting
 workflow adapt [RFS Filters](https://github.com/BaiLiping/RFS_Filters/tree/917907794d6a62484ca12aa8d18f3ce591d93402)
-(Copyright © 2022–2026 Liping Bai, MIT). The [project license](LICENSE)
-contains the MIT terms.
+(Copyright © 2022–2026 Liping Bai, MIT). The 3D trajectories and scoring
+also follow the [spatial RFS scenarios](https://github.com/BaiLiping/RFS_Filters/tree/d3385123b78e9f7b09f10db572a28b0ef04fa35b).
+The [project license](LICENSE) contains the MIT terms.
 
 ### MATLAB tracking reference
 

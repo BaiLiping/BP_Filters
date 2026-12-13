@@ -8,7 +8,7 @@ import numpy as np
 from bp_filters.filters.ett import DEFAULT_RADAR
 from bp_filters.util.extent import matrix_root
 
-from .experiment import POINT_RADAR, Trial, mean_distances
+from .experiment import POINT_RADAR, POINT_RADAR_3D, Trial, mean_distances
 from .scenarios import to_xy
 
 _COLORS = {"bp-ekf": "#00689D", "bp-pf": "#C4481B", "ne_bp": "#008264", "ett": "#00689D"}
@@ -32,12 +32,13 @@ def _paths(axis, first: Trial, name: str):
     measurements = np.vstack([frame.measurements for frame in first.frames])
     extended = name == "ett"
     if first.measurement_model == "range-bearing":
-        measurements = to_xy(measurements, DEFAULT_RADAR if extended else POINT_RADAR)
+        radar = POINT_RADAR_3D if first.dimensions == 3 else POINT_RADAR
+        measurements = to_xy(measurements, DEFAULT_RADAR if extended else radar)
     # Zoom in on the objects. Radar clutter may be outside the displayed window.
     bounds = truth if extended and len(truth) else np.vstack((truth, [0, 0], [300, 300]))
     estimates = np.vstack(first.estimates[name])
     color = _COLORS[name]
-    axis.scatter(*measurements.T, s=6, c="#C7D2DB", lw=0, label="Returns")
+    axis.scatter(*measurements[:, :2].T, s=6, c="#C7D2DB", lw=0, label="Returns")
     axis.scatter(*truth.T, s=14, c=_TRUTH, lw=0, label="Truth")
     axis.scatter(
         *estimates[:, :2].T,
@@ -60,6 +61,19 @@ def _paths(axis, first: Trial, name: str):
         columnspacing=0.8,
         markerscale=1.5,
     )
+
+
+def _heights(axis, trial: Trial, name: str):
+    """Keep distinct heights visible even where two targets overlap in xy."""
+    for states, color, marker in (
+        ([frame.truth for frame in trial.frames], _TRUTH, "o"),
+        (trial.estimates[name], _COLORS[name], "+"),
+    ):
+        scans = np.repeat(np.arange(len(states)), [len(s) for s in states])
+        axis.scatter(scans, np.vstack(states)[:, 2], color=color, marker=marker, s=12, lw=1)
+    axis.set(xlabel="Scan", ylabel="z (m)")
+    if len(trial.frames) == 1:
+        axis.set_xticks([0])
 
 
 def _extents(axis, trial):
@@ -119,11 +133,19 @@ def plot_results(path: Path, trials: Sequence[Trial], scenario: str) -> None:
     first = trials[0]
     names = list(first.estimates)
     extended = scenario == "extended"
+    spatial = first.dimensions == 3
     columns = 2 if extended else len(names)
-    figure = Figure(figsize=(max(7, 4.65 * columns), 7.7), layout="constrained")
-    grid = figure.add_gridspec(2, columns, height_ratios=[1.6, 1])
+    figure = Figure(
+        figsize=(max(7, 4.65 * columns), 10.4 if spatial else 7.7), layout="constrained"
+    )
+    heights = [1.6, 0.9, 1] if spatial else [1.6, 1]
+    grid = figure.add_gridspec(len(heights), columns, height_ratios=heights)
     title = "Extended targets" if extended else scenario.replace("-", " ").capitalize()
     sensor = "Range and bearing" if first.measurement_model == "range-bearing" else "Cartesian"
+    if spatial:
+        title += " in 3D"
+        if first.measurement_model == "range-bearing":
+            sensor = "Range, azimuth and elevation"
     features = "  ·  Scores and appearance" if first.features else ""
     scans = len(first.frames)
     figure.suptitle(
@@ -135,6 +157,10 @@ def plot_results(path: Path, trials: Sequence[Trial], scenario: str) -> None:
     errors = figure.add_subplot(grid[-1, :])
     for i, name in enumerate(names):
         _paths(figure.add_subplot(grid[0, i]), first, name)
+        if spatial:
+            axis = figure.add_subplot(grid[1, i])
+            _heights(axis, first, name)
+            axis.xaxis.set_major_locator(MaxNLocator(nbins=5, integer=True))
         values = mean_distances(trials, name)
         errors.plot(
             values,

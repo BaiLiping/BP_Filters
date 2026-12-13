@@ -169,3 +169,74 @@ def test_csv_and_plot_cannot_collide(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         main()
     assert output.read_text() == "existing"
+
+
+@pytest.mark.parametrize("measurement_model", ["cartesian", "range-bearing"])
+def test_spatial_trials_have_paired_measurements_and_reproducible_outputs(measurement_model):
+    settings = dict(
+        scenario="separated",
+        scans=5,
+        seed=2,
+        dimensions=3,
+        measurement_model=measurement_model,
+        num_particles=128,
+    )
+    a = run_trial(["all"], features=True, **settings)
+    b = run_trial(list(reversed(POINT_FILTERS)), features=True, **settings)
+    plain = run_trial(["bp-ekf"], **settings)
+    assert a.scores == b.scores
+    assert plain.scores["bp-ekf"] == a.scores["bp-ekf"]
+    for first, second in zip(a.frames, plain.frames, strict=True):
+        np.testing.assert_array_equal(first.measurements, second.measurements)
+        if measurement_model == "range-bearing":
+            np.testing.assert_allclose(
+                [d.coordinates for d in first.detections], first.measurements
+            )
+            assert np.all(np.abs(first.measurements[:, 2]) < np.pi / 2)
+    for name in POINT_FILTERS:
+        assert all(states.shape[1] == 6 for states in a.estimates[name])
+        for x, y in zip(a.estimates[name], b.estimates[name], strict=True):
+            np.testing.assert_array_equal(x, y)
+
+
+@pytest.mark.parametrize("sensor", ["range-bearing", "cartesian"])
+def test_spatial_cli_metrics_and_figure(tmp_path, monkeypatch, sensor):
+    pytest.importorskip("matplotlib")
+    csv_path, plot_path = tmp_path / "scores.csv", tmp_path / "crossing.png"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "bp-simulate",
+            "--dimensions",
+            "3",
+            "--scenario",
+            "separated",
+            "--measurement-model",
+            sensor,
+            "--scans",
+            "3",
+            "--features",
+            "--particles",
+            "128",
+            "--output",
+            str(csv_path),
+            "--plot",
+            str(plot_path),
+        ],
+    )
+    main()
+    with csv_path.open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == 3 * len(POINT_FILTERS)
+    assert all(r["dimensions"] == "3" and r["measurement_model"] == sensor for r in rows)
+    assert plot_path.read_bytes().startswith(b"\x89PNG")
+
+
+def test_spatial_scenarios_require_compatible_models():
+    with pytest.raises(ValueError, match="2D radar"):
+        run_trial(["ett"], dimensions=3)
+    with pytest.raises(ValueError, match="dimensions"):
+        generate_scenario("crossing", dimensions=3, radar=POINT_RADAR)
+    with pytest.raises(ValueError, match="dimensions"):
+        generate_scenario("crossing", dimensions=1)

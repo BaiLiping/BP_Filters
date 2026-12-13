@@ -31,6 +31,13 @@ def main() -> None:
     )
     parser.add_argument("--scans", type=int, default=101, help="Frames per trial (default 101)")
     parser.add_argument(
+        "--dimensions",
+        type=int,
+        choices=(2, 3),
+        default=2,
+        help="Point-target dimensions (default 2). In 3D range-bearing adds elevation.",
+    )
+    parser.add_argument(
         "--trials", type=int, default=1, help="Independent Monte Carlo trials (default 1)"
     )
     parser.add_argument(
@@ -82,12 +89,16 @@ def main() -> None:
                 num_particles=args.particles,
                 features=args.features,
                 measurement_model=args.measurement_model,
+                dimensions=args.dimensions,
             )
             for i in range(args.trials)
         ]
         first = trials[0]
+        sensor = first.measurement_model
+        if first.dimensions == 3:
+            sensor = f"3D | {sensor}"
         print(
-            f"{first.scenario} | {first.measurement_model} | features {first.features} | "
+            f"{first.scenario} | {sensor} | features {first.features} | "
             f"{args.scans} scan{'s' if args.scans != 1 else ''} | "
             f"{args.trials} trial{'s' if args.trials != 1 else ''} | first seed {args.seed}"
         )

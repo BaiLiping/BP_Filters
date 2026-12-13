@@ -19,24 +19,31 @@ class GOSPA(NamedTuple):
     false: float
 
 
-def _positions(states: ArrayLike) -> np.ndarray:
-    """Extract xy from positions, point states or coordinated-turn states."""
+def _positions(states: ArrayLike, dimensions: int) -> np.ndarray:
+    """Extract xy or xyz from positions or tracking states."""
     data = np.asarray(states, dtype=float)
     if data.shape == (0,):
-        return np.empty((0, 2))
+        return np.empty((0, dimensions))
     if data.ndim >= 2 and data.shape[-1] == 1:
         data = data[..., 0]
     if data.ndim == 1:
         data = data[None, :]
-    if data.ndim != 2 or data.shape[1] not in (2, 4, 5):
-        raise ValueError("Expected rows of positions or 4- or 5-component states")
-    if not np.isfinite(data[:, :2]).all():
+    widths = (2, 4, 5) if dimensions == 2 else (3, 6)
+    if data.ndim != 2 or data.shape[1] not in widths:
+        raise ValueError(f"Expected rows of {dimensions}D positions or states")
+    if not np.isfinite(data[:, :dimensions]).all():
         raise ValueError("Positions must be finite")
-    return data[:, :2]
+    return data[:, :dimensions]
 
 
 def calculate_gospa(
-    targets: ArrayLike, tracks: ArrayLike, c: float = 10.0, p: float = 2, alpha: float = 2
+    targets: ArrayLike,
+    tracks: ArrayLike,
+    c: float = 10.0,
+    p: float = 2,
+    alpha: float = 2,
+    *,
+    dimensions: int = 2,
 ) -> GOSPA:
     """Score one frame using Euclidean distance between target and track positions.
 
@@ -45,6 +52,8 @@ def calculate_gospa(
     to one missed target and one false track. For smaller alpha the pair
     stays assigned and contributes its capped cost to localization.
     """
+    if type(dimensions) is not int or dimensions not in (2, 3):
+        raise ValueError("dimensions must be 2 or 3")
     if not isfinite(c) or c <= 0:
         raise ValueError("The cutoff c must be positive and finite")
     if not isfinite(p) or p < 1:
@@ -52,7 +61,7 @@ def calculate_gospa(
     if not 0 < alpha <= 2:
         raise ValueError("alpha must be in (0, 2]")
 
-    distances = cdist(_positions(targets), _positions(tracks))
+    distances = cdist(_positions(targets, dimensions), _positions(tracks, dimensions))
     costs = np.minimum(distances, c) ** p
     rows, cols = linear_sum_assignment(costs)
     if alpha == 2:

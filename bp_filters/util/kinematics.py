@@ -7,13 +7,18 @@ import numpy as np
 from ..model import Detection, Model, Radar
 
 
-def motion(dt: float, acceleration_std: float) -> tuple[np.ndarray, np.ndarray]:
+def motion(
+    dt: float, acceleration_std: float, dimensions: int = 2
+) -> tuple[np.ndarray, np.ndarray]:
     """Return F and a rectangular factor B of Q = B Bᵀ."""
     if not 0 < dt < np.inf:
         raise ValueError("dt must be positive and finite")
-    transition = np.eye(4)
-    transition[:2, 2:] = dt * np.eye(2)
-    gain = np.vstack((0.5 * dt**2 * np.eye(2), dt * np.eye(2)))
+    if type(dimensions) is not int or dimensions not in (2, 3):
+        raise ValueError("dimensions must be 2 or 3")
+    axes = np.eye(dimensions)
+    transition = np.eye(2 * dimensions)
+    transition[:dimensions, dimensions:] = dt * axes
+    gain = np.vstack((0.5 * dt**2 * axes, dt * axes))
     return transition, acceleration_std * gain
 
 
@@ -21,19 +26,28 @@ def symmetric(matrix: np.ndarray) -> np.ndarray:
     return (matrix + matrix.T) / 2
 
 
-def polar(xy: np.ndarray, radar: Radar) -> np.ndarray:
-    delta = xy - radar.position
-    return np.stack(
-        (np.linalg.norm(delta, axis=-1), np.arctan2(delta[..., 1], delta[..., 0])), axis=-1
-    )
+def polar(position: np.ndarray, radar: Radar) -> np.ndarray:
+    """Range and azimuth, with elevation above the horizontal in 3D."""
+    delta = position - radar.position
+    x, y = delta[..., 0], delta[..., 1]
+    values = [np.linalg.norm(delta, axis=-1), np.arctan2(y, x)]
+    if radar.dimensions == 3:
+        values.append(np.arctan2(delta[..., 2], np.hypot(x, y)))
+    return np.stack(values, axis=-1)
 
 
-def radar_covariance(xy: np.ndarray, radar: Radar) -> np.ndarray:
-    """Linearize the inverse observation model at the measured position."""
-    radius, angle = polar(xy, radar)
+def radar_covariance(position: np.ndarray, radar: Radar) -> np.ndarray:
+    """Propagate independent measurement errors through the inverse Jacobian."""
+    radius, angle, *elevation = polar(position, radar)
     c, s = np.cos(angle), np.sin(angle)
-    rotation = np.array([[c, -s], [s, c]])
-    variance = np.array([radar.range_std, radius * np.deg2rad(radar.bearing_std_deg)]) ** 2
+    if not elevation:
+        rotation = np.array([[c, -s], [s, c]])
+        scales = [1, radius]
+    else:
+        ce, se = np.cos(elevation[0]), np.sin(elevation[0])
+        rotation = np.array([[c * ce, -s, -c * se], [s * ce, c, -s * se], [se, 0, ce]])
+        scales = [1, radius * ce, radius]
+    variance = (radar.std * scales) ** 2
     return (rotation * variance) @ rotation.T
 
 
@@ -53,46 +67,59 @@ class Observations:
         self.detections = detections
         self.model = model
         self.radar = radar
-        xy = np.array([(d.x, d.y) for d in detections], dtype=float).reshape(-1, 2)
+        d = model.dimensions
+        if radar is not None and radar.dimensions != d:
+            raise ValueError("Radar position must match model dimensions")
+        position = np.array([hit.position for hit in detections], dtype=float).reshape(
+            len(detections), d
+        )
         if radar is None:
-            self.values = xy
-            self.std = np.full(2, model.measurement_std)
-            self.volume = model.area
+            self.values = position
+            self.std = np.full(d, model.measurement_std)
+            self.volume = model.area if d == 2 else model.volume
         else:
-            self.values = polar(xy, radar)
-            if np.any(self.values[:, 0] == 0):
-                raise ValueError("A bearing is undefined at the radar position")
-            self.std = np.array([radar.range_std, np.deg2rad(radar.bearing_std_deg)])
-            self.volume = 2 * np.pi * radar.max_range
+            horizontal = position[:, :2] - radar.position[:2]
+            if np.any(np.linalg.norm(horizontal, axis=1) <= 1e-10):
+                raise ValueError("A bearing is undefined on the radar axis")
+            self.values = polar(position, radar)
+            self.std = radar.std
+            self.volume = 2 * np.pi ** (d - 1) * radar.max_range
         self.noise = np.diag(self.std**2)
 
     def prior_covariance(self, index: int) -> np.ndarray:
-        covariance = np.eye(4) * self.model.velocity_std**2
+        d = self.model.dimensions
+        covariance = np.eye(2 * d) * self.model.velocity_std**2
         if self.radar is None:
-            covariance[:2, :2] = self.noise
+            covariance[:d, :d] = self.noise
         else:
-            d = self.detections[index]
-            covariance[:2, :2] = radar_covariance(np.array([d.x, d.y]), self.radar)
+            position = np.array(self.detections[index].position)
+            covariance[:d, :d] = radar_covariance(position, self.radar)
         return covariance
 
-    def residual(self, z: np.ndarray, xy: np.ndarray) -> np.ndarray:
+    def residual(self, z: np.ndarray, position: np.ndarray) -> np.ndarray:
         if self.radar is None:
-            return z - xy
-        delta = z - polar(xy, self.radar)
+            return z - position
+        delta = z - polar(position, self.radar)
         delta[..., 1] = (delta[..., 1] + np.pi) % (2 * np.pi) - np.pi
         return delta
 
     def gate(self, mean: np.ndarray, covariance: np.ndarray) -> Gate | None:
         """Return None outside the field of view, where a miss carries no evidence."""
-        h = np.eye(2, 4)
+        d = self.model.dimensions
+        h = np.eye(d, 2 * d)
         if self.radar is not None:
-            diff = mean[:2] - self.radar.position
+            diff = mean[:d] - self.radar.position
             r = np.linalg.norm(diff)
-            if r < 1e-9 or r > self.radar.max_range:
+            rho = np.linalg.norm(diff[:2])
+            if rho < 1e-9 or r > self.radar.max_range:
                 return None
-            h[0, :2] = diff / r
-            h[1, :2] = np.array([-diff[1], diff[0]]) / r**2
-        innovation = self.residual(self.values, mean[:2])
+            h[0, :d] = diff / r
+            x, y = diff[:2]
+            h[1, :2] = np.array([-y, x]) / rho**2
+            if d == 3:
+                z = diff[2]
+                h[2, :3] = np.array([-x * z / rho, -y * z / rho, rho]) / r**2
+        innovation = self.residual(self.values, mean[:d])
         s = h @ covariance @ h.T + self.noise
         whitened = np.linalg.solve(np.linalg.cholesky(s), innovation.T)
         distance_sq = np.sum(whitened**2, axis=0)

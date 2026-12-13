@@ -1,4 +1,4 @@
-"""Synthetic point targets moving in a plane, observed once per second."""
+"""Synthetic point targets moving in 2D or 3D, observed once per second."""
 
 from dataclasses import dataclass
 
@@ -40,10 +40,10 @@ _PROXIMITY = np.array(
 class Scan:
     """One simulation frame. Only the shuffled measurements go to the tracker.
 
-    Truth holds one [x, y, vx, vy] row per point target or one
-    [x, y, heading, speed, turn_rate] row per extended target. Observation,
-    clutter and measurement arrays hold pairs of Cartesian coordinates (m)
-    or range and bearing (m, rad). Only extended targets have extents.
+    Truth holds position followed by velocity for each point target or
+    [x, y, heading, speed, turn_rate] for each extended target. Observations
+    use Cartesian coordinates (m) or range (m) and one or two angles (rad).
+    Only extended targets have extents.
     """
 
     truth: NDArray[np.float64]
@@ -55,7 +55,11 @@ class Scan:
 
 
 def _change_targets(
-    states: NDArray[np.float64], scenario: str, offset: int, signatures: np.random.Generator
+    states: NDArray[np.float64],
+    scenario: str,
+    offset: int,
+    signatures: np.random.Generator,
+    dimensions: int,
 ) -> NDArray[np.float64]:
     """Apply the original birth and disappearance schedules before sensing.
 
@@ -64,6 +68,8 @@ def _change_targets(
     """
 
     def entrant(x, y, v):
+        if dimensions == 3:
+            return np.r_[x, y, x, v, v, v, signatures.normal(size=4)]
         return np.r_[x, y, v, v, signatures.normal(size=4)]
 
     if scenario in ("varying", "crossing-varying"):
@@ -100,8 +106,10 @@ def _trajectory(
     acceleration_std: float,
     rng: np.random.Generator,
     signatures: np.random.Generator,
+    dimensions: int,
 ) -> list[NDArray[np.float64]]:
     """Simulate one-second intervals with independent acceleration on each axis."""
+    d = dimensions
 
     def propagate(states: NDArray[np.float64], offsets: range) -> list[NDArray[np.float64]]:
         frames = []
@@ -109,19 +117,26 @@ def _trajectory(
         for offset in offsets:
             # One acceleration draw drives both position and velocity. The
             # average velocity gives the displacement for either sign of dt.
-            acceleration = rng.normal(0.0, acceleration_std, (len(states), 2))
-            velocity = states[:, 2:4] + dt * acceleration
-            position = states[:, :2] + dt * (states[:, 2:4] + velocity) / 2
+            acceleration = rng.normal(0.0, acceleration_std, (len(states), d))
+            velocity = states[:, d : 2 * d] + dt * acceleration
+            position = states[:, :d] + dt * (states[:, d : 2 * d] + velocity) / 2
             states = _change_targets(
-                np.column_stack((position, velocity, states[:, 4:])),
+                np.column_stack((position, velocity, states[:, 2 * d :])),
                 scenario,
                 offset,
                 signatures,
+                d,
             )
             frames.append(states)
         return frames
 
     initial = _PROXIMITY if scenario == "proximity" else _SEPARATED
+    if d == 3:
+        if scenario == "proximity":
+            z, vz = [15, 19, 12, 14], [1.4, 1.6, 1.5, 1.7]
+        else:
+            z, vz = [220, 100, 80, 190], [-0.8, 0.6, 1.0, -0.5]
+        initial = np.column_stack((initial[:, :2], z, initial[:, 2:], vz))
     # Carry independent latent sensor signatures through births and deaths.
     initial = np.column_stack((initial, signatures.normal(size=(len(initial), 4))))
     if scenario in ("separated", "varying", "proximity"):
@@ -131,7 +146,7 @@ def _trajectory(
     # velocities point in the direction of travel throughout the crossing.
     middle = scans // 2
     encounter = initial.copy()
-    encounter[:, :2] = 150.0
+    encounter[:, :d] = 150.0
     if scenario == "multiple-changes":
         encounter[:, :2] = [[155, 155], [150, 150], [140, 140], [145, 145]]
     before = propagate(encounter, range(-1, -middle - 1, -1))
@@ -150,17 +165,22 @@ def generate_scenario(
     measurement_std: float = 1.0,
     features: bool = False,
     radar: Radar | None = None,
+    dimensions: int = 2,
 ) -> list[Scan]:
     """Create a reproducible sequence of truth and point measurements.
 
     Each target produces at most one observation per scan. Clutter has a
-    Poisson count with mean `clutter_rate` and uniform positions in [0, 300]²
-    or uniform range and bearing over the radar's observation window.
+    Poisson count with mean `clutter_rate` and uniform positions in a square
+    or cube of side 300 m, or uniform range and angles in the radar window.
     Changing sensor settings leaves the simulated target paths unchanged.
     For crossing scenarios the encounter is at zero-based frame `scans // 2`.
     """
     if scenario not in SCENARIOS:
         raise ValueError(f"Unknown scenario {scenario!r}. Choose from {', '.join(SCENARIOS)}.")
+    if type(dimensions) is not int or dimensions not in (2, 3):
+        raise ValueError("dimensions must be 2 or 3")
+    if radar is not None and radar.dimensions != dimensions:
+        raise ValueError("Radar position must match scenario dimensions")
     if not isinstance(scans, (int, np.integer)) or isinstance(scans, bool) or scans < 1:
         raise ValueError("scans must be a positive integer")
     if not 0 <= detection_probability <= 1:
@@ -178,43 +198,50 @@ def generate_scenario(
     motion, detection, noise, clutter_rng, shuffle, signatures, extras = (
         np.random.default_rng(child) for child in np.random.SeedSequence(seed).spawn(7)
     )
+    d = dimensions
     frames = []
-    for target in _trajectory(scenario, int(scans), acceleration_std, motion, signatures):
+    for target in _trajectory(scenario, int(scans), acceleration_std, motion, signatures, d):
         if radar is not None:
-            target = target[polar(target[:, :2], radar)[:, 0] <= radar.max_range]
-        truth = target[:, :4].copy()
+            target = target[polar(target[:, :d], radar)[:, 0] <= radar.max_range]
+        truth = target[:, : 2 * d].copy()
         detected = detection.random(len(truth)) < detection_probability
         num_false = clutter_rng.poisson(clutter_rate)
         if radar is None:
-            positions = truth[:, :2] + noise.normal(0.0, measurement_std, (len(truth), 2))
-            clutter = clutter_rng.uniform(0.0, 300.0, (num_false, 2))
+            positions = truth[:, :d] + noise.normal(0.0, measurement_std, (len(truth), d))
+            clutter = clutter_rng.uniform(0.0, 300.0, (num_false, d))
         else:
-            positions = polar(truth[:, :2], radar)
+            positions = polar(truth[:, :d], radar)
             positions[:, 1] = (positions[:, 1] + np.pi) % (2 * np.pi) - np.pi
-            positions += noise.normal(
-                0.0, [radar.range_std, np.deg2rad(radar.bearing_std_deg)], positions.shape
-            )
+            positions += noise.normal(0.0, radar.std, positions.shape)
             positions[:, 1] = (positions[:, 1] + np.pi) % (2 * np.pi) - np.pi
             detected &= positions[:, 0] > 0
-            clutter = clutter_rng.uniform([0, -np.pi], [radar.max_range, np.pi], (num_false, 2))
+            if d == 3:
+                detected &= np.abs(positions[:, 2]) < np.pi / 2
+            low = [0, -np.pi, -np.pi / 2][:d]
+            high = [radar.max_range, np.pi, np.pi / 2][:d]
+            clutter = clutter_rng.uniform(low, high, (num_false, d))
         observations = positions[detected]
         measurements = np.vstack((observations, clutter))
         order = shuffle.permutation(len(measurements))
-        observation = Detection if radar is None else RangeBearing
         if features:
             scores = np.r_[extras.beta(5, 2, len(observations)), extras.beta(2, 5, num_false)]
-            appearance = np.vstack((target[detected, 4:], extras.normal(size=(num_false, 4))))
-            appearance += extras.normal(0, 0.18, appearance.shape)
-            detections = tuple(
-                observation(*measurements[j], score=scores[j], appearance=appearance[j])
-                for j in order
+            appearance = np.vstack(
+                (target[detected, 2 * d :], extras.normal(size=(num_false, 4)))
             )
-        else:
-            detections = tuple(observation(*measurements[j]) for j in order)
-        frames.append(Scan(truth, observations, clutter, measurements[order], detections))
+            appearance += extras.normal(0, 0.18, appearance.shape)
+        detections = []
+        for j in order:
+            row = measurements[j]
+            metadata = dict(score=scores[j], appearance=appearance[j]) if features else {}
+            if radar is not None:
+                detections.append(RangeBearing(*row, **metadata))
+            else:
+                detections.append(Detection(*row[:2], z=row[2] if d == 3 else None, **metadata))
+        frames.append(
+            Scan(truth, observations, clutter, measurements[order], tuple(detections))
+        )
     return frames
 
 
 def to_xy(polar_points: np.ndarray, radar: Radar) -> np.ndarray:
-    radius, angle = polar_points.T
-    return radar.position + np.column_stack((radius * np.cos(angle), radius * np.sin(angle)))
+    return radar.positions(polar_points)[:, :2]

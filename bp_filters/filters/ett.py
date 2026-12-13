@@ -37,6 +37,8 @@ class ETT:
     """Track extended targets from unordered individual returns at one sensor."""
 
     def __init__(self, model: ExtendedModel = ExtendedModel(), *, radar: Radar = DEFAULT_RADAR):
+        if radar.dimensions != 2:
+            raise ValueError("ETT requires a 2D radar")
         self.model = model
         self.radar = radar
         self.area = pi * radar.max_range**2

@@ -17,22 +17,28 @@ from .association import Association
 WIDTH = 32
 
 
+def motion_width(dimensions: int) -> int:
+    """Three vectors, one confidence and a full position-velocity covariance."""
+    if type(dimensions) is not int or dimensions not in (2, 3):
+        raise ValueError("dimensions must be 2 or 3")
+    return 3 * dimensions + 1 + (2 * dimensions) ** 2
+
+
 def motion_features(
     means: np.ndarray,
     covariances: np.ndarray,
     confidence: np.ndarray,
     dt: float,
 ) -> np.ndarray:
-    """Previous position, velocity, current position, confidence and 4 × 4 covariance."""
-    position = means[:, :2]
-    velocity = means[:, 2:]
+    """Previous position, velocity, current position, confidence and full covariance."""
+    position, velocity = np.split(means, 2, axis=1)
     return np.column_stack(
         (
             (position - velocity * dt) / 150,
             velocity / 3,
             position / 150,
             confidence,
-            covariances.reshape(len(means), 16) / 4,
+            covariances.reshape(len(means), means.shape[1] ** 2) / 4,
         )
     )
 
@@ -44,7 +50,7 @@ def edge_features(miss: np.ndarray, hit: np.ndarray, bp: Association) -> np.ndar
     return np.stack((hit / norm[:, None], phi / (1 + phi), bp.to_track), axis=-1)
 
 
-def _shapes() -> dict[str, tuple[int, ...]]:
+def _shapes(dimensions: int) -> dict[str, tuple[int, ...]]:
     h = WIDTH
     shapes = {}
 
@@ -53,7 +59,7 @@ def _shapes() -> dict[str, tuple[int, ...]]:
         shapes[name + ".bias"] = (outputs,)
 
     for name, inputs, hidden, outputs in (
-        ("init_motion", 23, h // 2, h // 2),
+        ("init_motion", motion_width(dimensions), h // 2, h // 2),
         ("init_app", 4, h // 2, h // 2),
         ("edge_mlp", 2 * h + 2, h, h),
         ("node_mlp", h + 1, h, h),
@@ -73,8 +79,9 @@ def _shapes() -> dict[str, tuple[int, ...]]:
 class GraphNetwork:
     """Shared directed-edge encoder, recurrent node updates and two output heads."""
 
-    def __init__(self, path: Path):
-        shapes = _shapes()
+    def __init__(self, path: Path, dimensions: int = 2):
+        shapes = _shapes(dimensions)
+        self.confidence_index = 3 * dimensions
         with np.load(path, allow_pickle=False) as data:
             if set(data.files) != set(shapes):
                 raise ValueError("Unexpected NE_BP model parameters")
@@ -121,7 +128,9 @@ class GraphNetwork:
         )
         app = self.mlp("init_app", appearance)
         node = np.column_stack((self.mlp("init_motion", motion), app))
-        quality = self.mlp("new_mlp", np.column_stack((app[n:], motion[n:, 6])))
+        quality = self.mlp(
+            "new_mlp", np.column_stack((app[n:], motion[n:, self.confidence_index]))
+        )
         i, j = np.nonzero(mask)
         logits = np.zeros((n, m), dtype=np.float32)
         if i.size:

@@ -14,8 +14,9 @@ Start at [`PointBP.step`](../bp_filters/filters/point.py). Both backends
 use the same [motion and observation models](../bp_filters/util/kinematics.py)
 and [association solver](../bp_filters/util/association.py).
 
-1. Predict a constant-velocity state `[x, y, vx, vy]` and multiply existence
-   by the survival probability. One acceleration draw per axis drives
+1. Predict a constant-velocity state `[x, y, vx, vy]` or
+   `[x, y, z, vx, vy, vz]` and multiply existence by the survival
+   probability. One acceleration draw per axis drives
    position by `dt² / 2` and velocity by `dt`.
 2. Compute the likelihood of each detection for each predicted track.
    Discard edges beyond the squared Mahalanobis gate. For a predicted
@@ -54,7 +55,10 @@ Each message excludes the edge it is sent on.
 
 The solver uses forward and backward sums to avoid cancellation. It stops
 when the maximum relative change of the active `ν` messages is at most
-`1e-8`, or after 1,000 passes by default. A cap sets `converged=False`.
+`1e-8`. The default limit per solve is 1,000 passes in 2D and 10,000
+in 3D. A dense crossing at low clutter density can take several thousand
+passes. Passing `params=BPParameters(...)` overrides these defaults.
+A cap sets `converged=False` if convergence has yet to occur.
 If a column is overallocated, the solver scales it to sum to one and gives
 the removed mass back to misses.
 
@@ -73,10 +77,34 @@ the scan, columns to detections in input order.
 | [BP-PF](../bp_filters/filters/bp_pf.py) | Average of the nonlinear measurement likelihood over predicted particles | Combine the miss and normalized conditional particle weights, calculate moments, then resample systematically |
 
 For Cartesian positions BP-EKF reduces to a linear Kalman update. For a
-radar the likelihood is evaluated in range and bearing, with wrapped
-azimuth innovations. BP-PF also uses a local Gaussian gate to decide
+radar the likelihood is evaluated in native sensor coordinates, with
+wrapped azimuth innovations. BP-PF also uses a local Gaussian gate to decide
 which pairs require particle likelihoods. Set `Model(gate=float("inf"))`
 to evaluate every pair in the field of view.
+
+### Three-dimensional observations
+
+Set `Model(dimensions=3)` for Cartesian measurements. Each hit needs a
+measured `z`. Optional `vz` initializes births and defaults to zero. A
+three-coordinate `Radar.position` selects 3D when no model is supplied.
+Explicit model and radar dimensions must agree.
+
+For radar-relative position `(x, y, z)`, let `ρ = hypot(x, y)` and
+`r = hypot(ρ, z)`. The measurement is `[r, atan2(y, x), atan2(z, ρ)]`.
+Azimuth increases from +x toward +y. Elevation lies strictly between
+−π/2 and π/2. Azimuth is undefined on the vertical radar axis. The
+tracker rejects such returns and coasts a prediction on the axis.
+BP-EKF projects the position covariance with the analytic Jacobian.
+Particle filters evaluate the slant range and both angles for every
+particle on gated edges. At birth, the EKF propagates sensor covariance
+through the inverse projection and the particle filters sample in the
+sensor coordinates before converting to the world frame.
+
+Cartesian clutter intensity is the mean count divided by `area` (m²) or
+`volume` (m³). For radar the denominator is `2π × max_range` in 2D and
+`2π² × max_range` in 3D, for uniform range and angle coordinates. The
+Gaussian likelihood includes the corresponding two or three normalization
+factors. The default squared gate is 25 in both cases.
 
 ### Inputs and differences from the point-target source
 
@@ -93,11 +121,13 @@ in BaiLiping/BPTargetHandover.
 
 - `Detection(x, y, vx, vy)` uses world coordinates in metres and m/s.
   Velocities initialize new tracks. A radar tracker accepts converted
-  positions or native `RangeBearing(range_m, bearing)` values in radians.
+  positions or native `RangeBearing(range_m, bearing, elevation)` values
+  with angles in radians. Omit elevation in 2D.
   Bearings increase counterclockwise from the positive x axis.
-- `step_polar(z)` accepts the original two-row matrix in metres and
-  **degrees**. Use `np.empty((2, 0))` for zero columns, or call `step([])`.
-  The radar's `bearing_std_deg` is a standard deviation in degrees.
+- `step_polar(z)` accepts rows of range in metres, azimuth in **degrees**
+  and, in 3D, elevation in **degrees**. Use `np.empty((3, 0))` for a 3D
+  scan with zero columns, or call `step([])`. Both `bearing_std_deg`
+  and `elevation_std_deg` are standard deviations in degrees.
 - Both point backends use the configured acceleration scale and include
   nonexistence in the miss factor. Birth evidence uses one analytical
   ratio in both. The birth probability accounts for an unused detection

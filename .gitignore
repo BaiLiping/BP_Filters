@@ -32,3 +32,4 @@ htmlcov/
 *.pth
 *.npz
 !bp_filters/filters/weights.npz
+!bp_filters/filters/weights_3d.npz

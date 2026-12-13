@@ -34,14 +34,15 @@ especially with several returns per object.
 ## Choose a scenario
 
 Each scan advances time by one second. Scan numbers start at zero. The
-first six scenarios use the same planar motion and scheduling conventions
-as [RFS Filters](https://github.com/BaiLiping/RFS_Filters/tree/main/simulation).
+first six scenarios use the same 2D and 3D motion and scheduling conventions
+as [RFS Filters](https://github.com/BaiLiping/RFS_Filters/tree/d3385123b78e9f7b09f10db572a28b0ef04fa35b/simulation).
+Choose `--dimensions 3` for spatial tracking. The default is 2D.
 The encounter in the crossing scenarios occurs at `scans // 2`.
 
 | Scenario | What happens |
 | --- | --- |
 | `separated` | Four targets start well apart. |
-| `crossing` | Four targets meet at (150, 150) m. |
+| `crossing` | Four targets meet at (150, 150) m or (150, 150, 150) m. |
 | `varying` | Targets leave and enter, starting at scans 30 and 60. Try 301 scans. |
 | `crossing-varying` | The number of targets changes on either side of the crossing. Try 241 scans. |
 | `proximity` | Nearby targets travel in similar directions. |
@@ -61,12 +62,16 @@ default. The sensor determines the noise and clutter distribution.
 
 | Measurement model | Standard deviations | Uniform clutter domain |
 | --- | --- | --- |
-| `cartesian` (default) | 1 m per axis | 300 m × 300 m square |
-| `range-bearing` | 1 m in range and 1° in azimuth | Range from 0 to 300√2 m and azimuth from −π to π, with the radar at the origin |
+| `cartesian` (default) | 1 m per axis | Square (2D) or cube (3D) of side 300 m |
+| `range-bearing` in 2D | 1 m in range and 1° in azimuth | Range from 0 to 300√2 m and azimuth from −π to π, with the radar at the origin |
+| `range-bearing` in 3D | 1 m in slant range and 1° per angle | Range from 0 to 300√3 m, azimuth from −π to π, elevation from −π/2 to π/2 |
 
 For long runs, targets can leave the Cartesian clutter region. The radar
 scores only targets with centers in range. Native radar measurements in
 the trial use metres and radians. Plots convert them to Cartesian positions.
+The [3D crossing example](crossing-3d.png) adds height against scan number
+under each plan view. A spatial CSV includes a `dimensions` column. A
+2D-only export keeps the original schema.
 
 `--features` adds a score and four noisy appearance channels to each return.
 Target scores follow Beta(5, 2), and false alarm scores follow Beta(2, 5).
@@ -101,7 +106,9 @@ spread of returns at two standard deviations.
 
 GOSPA uses the target and estimated positions with cutoff 10 m, order 2
 and α = 2. A missed target or extra track costs 50 m². An assigned pair
-less than 10 m apart costs its squared separation. The CSV satisfies
+less than 10 m apart costs its squared separation. In 3D this includes
+height. When scoring outside `run_trial`, use
+`calculate_gospa(truth, estimates, dimensions=3)`. The CSV satisfies
 
 ```text
 gospa² = localization_sq + missed_sq + false_sq
@@ -123,7 +130,7 @@ for scan, reports in enumerate(trial.reports["ett"]):
 
 ## Reproduce the point comparison
 
-Each row below averages 2,020 scans per filter on the crossing scenario
+Each row below averages 2,020 scans per filter on the 2D crossing scenario
 (seeds 100 through 119, 101 scans each, 1,024 particles per particle track).
 All values are mean GOSPA in metres. The final column counts scans that
 reached the BP limit in the order BP-EKF / BP-PF / NE_BP.
@@ -147,3 +154,32 @@ done
 These synthetic runs used Python 3.12.3, NumPy 2.5.5 and SciPy 1.18.1.
 Different numerical libraries can affect resampling and subsequent tracks.
 The results describe these sensor and feature distributions only.
+
+### Repeat the comparison in 3D
+
+The same 20 seeds, scan counts, features and particle budgets give these
+mean **3D GOSPA** distances in metres. The assignment cost includes
+vertical separation. The scenarios share the spatial initial states and
+birth schedules of RFS Filters. For seed 7 the truth and shuffled
+measurements agreed exactly across all six scenarios and both sensor
+models over 101 scans each.
+
+| Sensor | Extra features | BP-EKF | BP-PF | NE_BP | Capped scans |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Cartesian | Off | 2.677 | 2.987 | 3.003 | 0 / 0 / 0 |
+| Cartesian | On | 2.677 | 2.987 | 2.998 | 0 / 0 / 0 |
+| Range, azimuth and elevation | Off | 6.114 | 7.974 | 7.986 | 0 / 0 / 0 |
+| Range, azimuth and elevation | On | 6.114 | 7.974 | 7.840 | 0 / 0 / 0 |
+
+BP-EKF had the lowest average error in these crossing trials. With radar
+measurements the optional features reduced mean NE_BP error by 0.146 m.
+All 24,240 filter updates converged with the default 3D settings.
+
+```bash
+for sensor in cartesian range-bearing; do
+  bp-simulate --scenario crossing --dimensions 3 --filters all --measurement-model "$sensor" \
+    --seed 100 --trials 20 --output "results/validation/3d-$sensor-positions.csv"
+  bp-simulate --scenario crossing --dimensions 3 --filters all --measurement-model "$sensor" \
+    --seed 100 --trials 20 --features --output "results/validation/3d-$sensor-features.csv"
+done
+```

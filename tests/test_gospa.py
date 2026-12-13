@@ -92,3 +92,15 @@ def test_invalid_parameters_even_for_empty_sets(invalid):
 def test_invalid_states(states):
     with pytest.raises(ValueError):
         calculate_gospa(states, [])
+
+
+def test_spatial_gospa_uses_height_and_ignores_velocity():
+    truth = [[5, 6, 12, 1, 2, 3], [5, 6, 1, 0, 0, 0]]
+    value = calculate_gospa(truth, [[5, 6, 4], [5, 6, 12]], dimensions=3)
+    assert value.assignment == {0: 1, 1: 0}
+    assert value.distance == 3 and value.localization == 9
+    assert calculate_gospa(truth, [], dimensions=3).missed == 100
+    with pytest.raises(ValueError):
+        calculate_gospa([[0, 0, 0, 1]], [], dimensions=3)
+    with pytest.raises(ValueError):
+        calculate_gospa([], [], dimensions=1)

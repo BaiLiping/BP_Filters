@@ -2,7 +2,9 @@
 
 Track point targets and extended objects with belief propagation (BP).
 Four Python trackers share a scan-by-scan interface. Run them on generated
-measurements or supply your own positions, ranges and bearings.
+measurements or supply Cartesian positions or radar measurements.
+BP-EKF, BP-PF and NE_BP support **2D and 3D** point tracking. ETT handles
+extended objects in 2D.
 
 [Implementations](bp_filters/filters/) · [Filter guide](docs/filters.md) ·
 [Simulations](simulation/) · [Neural training](training/) ·
@@ -21,9 +23,9 @@ upstream source. [CITATION.cff](CITATION.cff) records the reference revisions.
 | [`ne_bp`](bp_filters/filters/ne_bp.py) | [Peterbotliang/NEBPMOT · tracker](https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/sequential_bp.py) and [graph network](https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/gnn.py) | 0 or 1 | Particle BP, neural corrections and a second BP pass |
 | [`ett`](bp_filters/filters/ett.py) | [meyer-ucsd/EOT-TSP-21](https://github.com/meyer-ucsd/EOT-TSP-21) | 0 or more | Undamped association, coordinated-turn EKF and inverse-Wishart extent |
 
-All four modes run on a CPU with NumPy and SciPy. The neural tracker includes
-[weights trained on synthetic data](training/). Each tracker handles one
-planar sensor independently. This package has no handover or dataset interface.
+All four modes run on a CPU with NumPy and SciPy. The neural tracker
+selects [separate 2D and 3D weights](training/) trained on synthetic data.
+Use one tracker per sensor and sequence.
 
 ETT uses the [individual-return model of Meyer and Williams](https://arxiv.org/abs/2103.11279).
 The MATLAB reference uses particles. This Python version uses analytical
@@ -61,6 +63,51 @@ and false tracks. Lower is better.
 
 ![Four crossing targets and scan-by-scan GOSPA for BP-EKF, BP-PF and NE_BP](simulation/crossing.png)
 
+## Track in 3D
+
+Install from the current branch for 3D support. The v1.1 release covers 2D.
+All six point scenarios support `--dimensions 3`. The Cartesian model
+measures x, y and z. Choose `range-bearing` to measure slant range, azimuth
+and elevation.
+
+```bash
+bp-simulate --scenario crossing --dimensions 3 --filters all \
+  --measurement-model range-bearing --features --seed 7 \
+  --output results/crossing-3d.csv --plot results/crossing-3d.png
+```
+
+In the middle row, the four targets meet at 150 m height on scan 50.
+The lower panel scores all three coordinates.
+
+![Plan views, height over time and 3D GOSPA for three point trackers](simulation/crossing-3d.png)
+
+For Cartesian measurements, set `Model(dimensions=3)`. Pass `z` and `vz`
+by keyword so existing positional velocity arguments keep their meaning.
+
+```python
+from bp_filters import Detection, Model, make_filter
+
+tracker = make_filter("bp-ekf", model=Model(dimensions=3))
+tracker.step([Detection(25, 12, z=15, vz=0.75)])
+(track,) = tracker.step([Detection(25, 12, z=15.75)])
+print(track.mean)  # [x, y, z, vx, vy, vz]
+print(track.covariance.shape)  # (6, 6)
+```
+
+A three-coordinate radar position selects 3D automatically. Native
+`RangeBearing` angles are **radians**. The matrix interface `step_polar`
+uses **degrees** and takes one column per return.
+
+```python
+import numpy as np
+from bp_filters import Radar, RangeBearing, make_filter
+
+radar = Radar(position=(20, 5, 2), elevation_std_deg=0.5)
+tracker = make_filter("ne_bp", radar=radar, seed=7)  # or "bp-pf"
+tracker.step([RangeBearing(50, np.deg2rad(30), np.deg2rad(12))])
+tracks = tracker.step_polar([[51], [30], [12]])
+```
+
 ## Track extended objects
 
 ```bash
@@ -90,7 +137,7 @@ print(tracks[0].track_id, tracks[0].mean.tolist())  # 1 [11.0, 5.0, 2.0, 0.0]
 Use a fresh tracker for each sequence. Pass elapsed seconds as `dt` and
 an empty list for a scan with no returns. Each [estimate](bp_filters/model.py)
 has a persistent ID, a state mean, covariance and existence probability
-(`weight`). Point trackers report `[x, y, vx, vy]`. ETT reports
+(`weight`). The default 2D point state is `[x, y, vx, vy]`. ETT reports
 `[x, y, heading, speed, turn_rate]` and an extent matrix.
 
 ```python

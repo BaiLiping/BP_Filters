@@ -12,8 +12,9 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from bp_filters import BPParameters
 from bp_filters.util.association import associate
-from bp_filters.util.neural import WIDTH, edge_features, motion_features
+from bp_filters.util.neural import WIDTH, edge_features, motion_features, motion_width
 
 
 class MLP(nn.Module):
@@ -33,10 +34,11 @@ class MLP(nn.Module):
 class Network(nn.Module):
     """The simulation version of NEBPMOT's bipartite graph neural network."""
 
-    def __init__(self):
+    def __init__(self, dimensions: int = 2):
         super().__init__()
         h = WIDTH
-        self.init_motion = MLP(23, h // 2, h // 2)
+        self.confidence_index = 3 * dimensions
+        self.init_motion = MLP(motion_width(dimensions), h // 2, h // 2)
         self.init_app = MLP(4, h // 2, h // 2)
         self.edge_mlp = MLP(2 * h + 2, h, h)
         self.node_mlp = MLP(h + 1, h, h)
@@ -48,7 +50,9 @@ class Network(nn.Module):
         batch, n, m = mask.shape
         app = self.init_app(appearance)
         node = torch.cat((self.init_motion(motion), app), dim=-1)
-        quality = self.new_mlp(torch.cat((app[:, n:], motion[:, n:, 6:7]), dim=-1))
+        quality = self.new_mlp(
+            torch.cat((app[:, n:], motion[:, n:, self.confidence_index, None]), dim=-1)
+        )
         factors = torch.cat((miss, xi), dim=1).unsqueeze(-1)
         for iteration in range(3):
             a = node[:, :n, None].expand(-1, -1, m, -1)
@@ -73,28 +77,28 @@ class Network(nn.Module):
         )
 
 
-def example(rng):
+def example(rng, dimensions: int = 2):
     """Two nearby groups, uncertain predicted tracks, misses, births and clutter."""
-    n, m = 6, 10
-    centers = rng.uniform(-60, 260, (2, 2))
-    xy = np.repeat(centers, 3, axis=0) + rng.normal(0, rng.uniform(0.5, 6), (n, 2))
-    velocity = rng.normal(0, 1.5, (n, 2))
+    n, m, d = 6, 10, dimensions
+    centers = rng.uniform(-60, 260, (2, d))
+    position = np.repeat(centers, 3, axis=0) + rng.normal(0, rng.uniform(0.5, 6), (n, d))
+    velocity = rng.normal(0, 1.5, (n, d))
     variance = rng.uniform(0.2, 5, n)
-    cov = np.tile(np.eye(4), (n + m, 1, 1))
-    cov[:n, :2, :2] *= variance[:, None, None]
-    cov[:n, 2:, 2:] *= rng.uniform(0.1, 2.4, (n, 1, 1))
-    cov[n:, 2:, 2:] *= 1.5**2
+    cov = np.tile(np.eye(2 * d), (n + m, 1, 1))
+    cov[:n, :d, :d] *= variance[:, None, None]
+    cov[:n, d:, d:] *= rng.uniform(0.1, 2.4, (n, 1, 1))
+    cov[n:, d:, d:] *= 1.5**2
     existence = rng.choice([0.00045, 0.0045, 0.083, 0.5, 0.95, 0.999], n)
     # Sample track existence before detection. Include isolated chance
     # encounters of a tentative track and an unrelated observation.
     visible = rng.random(n) < 0.9 * existence
     isolated = rng.random(n) < 0.35
-    xy[isolated] = rng.uniform(-60, 260, (isolated.sum(), 2))
-    z = centers[rng.integers(0, 2, m)] + rng.normal(0, 4, (m, 2))
+    position[isolated] = rng.uniform(-60, 260, (isolated.sum(), d))
+    z = centers[rng.integers(0, 2, m)] + rng.normal(0, 4, (m, d))
     nearby = np.flatnonzero(isolated & ~visible)
-    z[nearby] = xy[nearby] + rng.normal(0, 3, (len(nearby), 2))
+    z[nearby] = position[nearby] + rng.normal(0, 3, (len(nearby), d))
     indices = np.flatnonzero(visible)
-    z[indices] = xy[indices] + rng.normal(size=(len(indices), 2)) * np.sqrt(
+    z[indices] = position[indices] + rng.normal(size=(len(indices), d)) * np.sqrt(
         1 + variance[indices, None]
     )
     real = np.r_[visible, rng.random(m - n) < 0.25]
@@ -107,24 +111,26 @@ def example(rng):
         scores[:] = 1.0  # Neutral input when the detector only supplies positions.
         app[:] = 0
 
-    # No truth fields enter the model. Project a two-dimensional Gaussian
+    # No truth fields enter the model. Project a Gaussian
     # predictive density through the same gate and BP used for inference.
-    distance_sq = np.sum((xy[:, None] - z) ** 2, axis=2) / (variance[:, None] + 1)
-    likelihood = np.exp(-0.5 * distance_sq) / (2 * np.pi * (1 + variance[:, None]))
+    distance_sq = np.sum((position[:, None] - z) ** 2, axis=2) / (variance[:, None] + 1)
+    likelihood = np.exp(-0.5 * distance_sq) / (2 * np.pi * (1 + variance[:, None])) ** (d / 2)
     miss = 1 - 0.9 * existence
-    hit = (0.9 * 9000 * existence[:, None]) * likelihood * (distance_sq <= 25)
+    hit = (0.9 * (300**d / 10) * existence[:, None]) * likelihood * (distance_sq <= 25)
     odds = np.full(m, 0.0045)
-    bp = associate(miss, hit, odds)
+    bp = associate(miss, hit, odds, BPParameters.for_dimensions(d))
     edges = edge_features(miss, hit, bp)
-    means = np.vstack((np.column_stack((xy, velocity)), np.column_stack((z, np.zeros_like(z)))))
+    means = np.vstack(
+        (np.column_stack((position, velocity)), np.column_stack((z, np.zeros_like(z))))
+    )
     motion = motion_features(means, cov, np.r_[existence, scores], 1.0)
     labels = np.zeros_like(hit)
     labels[indices, indices] = 1
     return motion, app, edges, miss / (miss + hit.sum(axis=1)), 1 + odds, hit > 0, real, labels
 
 
-def dataset(count, rng):
-    examples = [example(rng) for _ in range(count)]
+def dataset(count, rng, dimensions: int = 2):
+    examples = [example(rng, dimensions) for _ in range(count)]
     return [torch.tensor(np.stack(a), dtype=torch.float32) for a in zip(*examples, strict=True)]
 
 
@@ -133,7 +139,7 @@ def loss(network, batch):
     mask, real, matches = batch[5:]
     # The neutral score carries no detector information, so train the
     # rejection head only on examples with an actual confidence signal.
-    valid = batch[0][:, mask.shape[1] :, 6] < 1
+    valid = batch[0][:, mask.shape[1] :, network.confidence_index] < 1
     quality_loss = F.binary_cross_entropy_with_logits(quality, real, reduction="none")
     detection = (quality_loss * valid).sum() / valid.sum().clamp_min(1)
     edge = F.binary_cross_entropy_with_logits(affinity, matches, reduction="none")
@@ -143,19 +149,23 @@ def loss(network, batch):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dimensions", type=int, choices=(2, 3), default=2)
     parser.add_argument("--seed", type=int, default=314159)
     parser.add_argument("--graphs", type=int, default=4096)
     parser.add_argument("--epochs", type=int, default=16)
-    parser.add_argument("--output", type=Path, default=Path("results/weights.npz"))
+    parser.add_argument("--output", type=Path, help="Defaults to results/weights[_3d].npz")
     args = parser.parse_args()
+    if args.output is None:
+        filename = "weights_3d.npz" if args.dimensions == 3 else "weights.npz"
+        args.output = Path("results") / filename
     if args.graphs < 1 or args.epochs < 1 or args.seed < 0 or args.output.suffix != ".npz":
         parser.error("Use positive counts, a nonnegative seed and an .npz output")
     torch.set_num_threads(1)
     torch.manual_seed(args.seed)
     train_rng, validation_rng = np.random.SeedSequence(args.seed).spawn(2)
-    training = dataset(args.graphs, np.random.default_rng(train_rng))
-    validation = dataset(256, np.random.default_rng(validation_rng))
-    network = Network()
+    training = dataset(args.graphs, np.random.default_rng(train_rng), args.dimensions)
+    validation = dataset(256, np.random.default_rng(validation_rng), args.dimensions)
+    network = Network(args.dimensions)
     optimizer = torch.optim.Adam(network.parameters(), lr=2e-3)
     best = float("inf")
     for epoch in range(args.epochs):

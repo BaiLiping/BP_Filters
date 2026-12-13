@@ -17,6 +17,7 @@ from .scenarios import Scan, generate_scenario
 
 POINT_FILTERS = tuple(name for name in FILTERS if name != "ett")
 POINT_RADAR = Radar(max_range=300 * np.sqrt(2))
+POINT_RADAR_3D = Radar(position=(0, 0, 0), max_range=300 * np.sqrt(3))
 
 
 @dataclass
@@ -35,6 +36,7 @@ class Trial:
     scores: dict[str, list[GOSPA]]
     bp_converged: dict[str, list[bool]]
     iterations: dict[str, list[int]]
+    dimensions: int = 2
 
 
 def filter_names(filters: Sequence[str], scenario: str) -> list[str]:
@@ -59,6 +61,7 @@ def simulation_filter(
     radar: Radar | None = None,
     seed: int = 0,
     num_particles: int = 1024,
+    dimensions: int = 2,
 ):
     """Use a positive clutter intensity even in simulations with no false returns."""
     name = canonical_name(name)
@@ -66,11 +69,14 @@ def simulation_filter(
         raise ValueError("clutter_rate must be nonnegative and finite")
     rate = max(clutter_rate, 1e-9)
     if name == "ett":
+        if dimensions != 2:
+            raise ValueError("The extended scenario uses a 2D radar")
         return make_filter(
             name, model=ExtendedModel(clutter_rate=rate), radar=radar or DEFAULT_RADAR
         )
     options = {} if name == "bp-ekf" else {"seed": seed, "num_particles": num_particles}
-    return make_filter(name, model=Model(clutter_rate=rate), radar=radar, **options)
+    model = Model(clutter_rate=rate, dimensions=dimensions)
+    return make_filter(name, model=model, radar=radar, **options)
 
 
 def run_trial(
@@ -83,6 +89,7 @@ def run_trial(
     num_particles: int = 1024,
     features: bool = False,
     measurement_model: str | None = None,
+    dimensions: int = 2,
 ) -> Trial:
     """Run one sequence without giving the trackers ground truth or source labels."""
     if scenario is None:
@@ -99,16 +106,19 @@ def run_trial(
         )
     if clutter_rate is None:
         clutter_rate = 15.0 if extended else 10.0
-    radar = (
-        DEFAULT_RADAR
-        if extended
-        else POINT_RADAR
-        if measurement_model == "range-bearing"
-        else None
-    )
+    radar = None
+    if extended:
+        radar = DEFAULT_RADAR
+    elif measurement_model == "range-bearing":
+        radar = POINT_RADAR_3D if dimensions == 3 else POINT_RADAR
     trackers = {
         name: simulation_filter(
-            name, clutter_rate, radar=radar, seed=seed, num_particles=num_particles
+            name,
+            clutter_rate,
+            radar=radar,
+            seed=seed,
+            num_particles=num_particles,
+            dimensions=dimensions,
         )
         for name in names
     }
@@ -118,7 +128,13 @@ def run_trial(
         )
     else:
         frames = generate_scenario(
-            scenario, scans, seed, clutter_rate=clutter_rate, features=features, radar=radar
+            scenario,
+            scans,
+            seed,
+            clutter_rate=clutter_rate,
+            features=features,
+            radar=radar,
+            dimensions=dimensions,
         )
 
     estimates = {name: [] for name in trackers}
@@ -130,9 +146,11 @@ def run_trial(
         for name, tracker in trackers.items():
             output = tracker.step(frame.detections, dt=1.0)
             reports[name].append(output)
-            states = np.array([e.mean for e in output]).reshape(-1, 5 if extended else 4)
+            states = np.array([e.mean for e in output]).reshape(
+                -1, 5 if extended else 2 * dimensions
+            )
             estimates[name].append(states)
-            scores[name].append(calculate_gospa(frame.truth, states))
+            scores[name].append(calculate_gospa(frame.truth, states, dimensions=dimensions))
             converged[name].append(tracker.converged)
             iterations[name].append(tracker.iterations)
     return Trial(
@@ -148,6 +166,7 @@ def run_trial(
         scores,
         converged,
         iterations,
+        dimensions,
     )
 
 
@@ -161,6 +180,7 @@ def mean_distances(trials: Sequence[Trial], name: str) -> np.ndarray:
 def write_metrics(path: Path, trials: Sequence[Trial]) -> None:
     """Store the unaveraged scores. Every row can be traced to its seed and scan."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    include_dimensions = any(trial.dimensions != 2 for trial in trials)
     with path.open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         writer.writerow(
@@ -182,6 +202,7 @@ def write_metrics(path: Path, trials: Sequence[Trial]) -> None:
                 "measurement_model",
                 "features",
                 "num_particles",
+                *(["dimensions"] if include_dimensions else []),
             ]
         )
         for trial in trials:
@@ -207,5 +228,6 @@ def write_metrics(path: Path, trials: Sequence[Trial]) -> None:
                             trial.measurement_model,
                             trial.features,
                             trial.num_particles if name in ("bp-pf", "ne_bp") else None,
+                            *([trial.dimensions] if include_dimensions else []),
                         ]
                     )

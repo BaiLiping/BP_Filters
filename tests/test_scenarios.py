@@ -120,3 +120,34 @@ def test_multiple_changes_replace_pairs_and_then_change_count():
 def test_invalid_parameters(invalid):
     with pytest.raises(ValueError):
         generate_scenario(**({"scenario": "crossing"} | invalid))
+
+
+@pytest.mark.parametrize("scenario", SCENARIOS)
+def test_spatial_scenarios_keep_xyz_velocity_and_descriptors_separate(scenario):
+    frames = generate_scenario(
+        scenario,
+        scans=165,
+        seed=7,
+        dimensions=3,
+        features=True,
+        detection_probability=1,
+        measurement_std=0,
+        clutter_rate=0,
+    )
+    for frame in frames:
+        assert frame.truth.shape[1] == 6
+        np.testing.assert_array_equal(frame.observations, frame.truth[:, :3])
+        np.testing.assert_array_equal(
+            [d.position for d in frame.detections], frame.measurements
+        )
+        assert all(len(d.appearance) == 4 and d.vz == 0 for d in frame.detections)
+    if scenario == "crossing":
+        np.testing.assert_array_equal(frames[82].truth[:, :3], np.full((4, 3), 150.0))
+        for a, b in pairwise(frames):
+            np.testing.assert_allclose(
+                b.truth[:, :3] - a.truth[:, :3],
+                (a.truth[:, 3:] + b.truth[:, 3:]) / 2,
+                atol=1e-12,
+            )
+    if scenario == "varying":
+        np.testing.assert_array_equal(frames[60].truth[-1], [10, 10, 10, 1, 1, 1])

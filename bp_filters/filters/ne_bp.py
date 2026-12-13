@@ -24,9 +24,9 @@ class NE_BP(BPPF):
 
     def __init__(
         self,
-        model: Model = Model(),
+        model: Model | None = None,
         *,
-        params: BPParameters = BPParameters(),
+        params: BPParameters | None = None,
         radar: Radar | None = None,
         num_particles: int = 1024,
         seed: int | None = None,
@@ -35,8 +35,9 @@ class NE_BP(BPPF):
         super().__init__(
             model, params=params, radar=radar, num_particles=num_particles, seed=seed
         )
-        path = Path(weights) if weights is not None else Path(__file__).with_name("weights.npz")
-        self.network = GraphNetwork(path)
+        default = "weights_3d.npz" if self.model.dimensions == 3 else "weights.npz"
+        path = Path(weights) if weights is not None else Path(__file__).with_name(default)
+        self.network = GraphNetwork(path, self.model.dimensions)
         self.preliminary: Association | None = None
         self.reliability = np.empty(0)
         self.boost = np.empty((0, 0))
@@ -46,8 +47,9 @@ class NE_BP(BPPF):
     ) -> Association:
         self.preliminary = associate(miss, hit, odds, self.params)
         n, m = hit.shape
-        means = np.empty((n + m, 4))
-        covariance = np.empty((n + m, 4, 4))
+        size = 2 * self.model.dimensions
+        means = np.empty((n + m, size))
+        covariance = np.empty((n + m, size, size))
         confidence = np.empty(n + m)
         appearance = np.zeros((n + m, 4))
         for i, t in enumerate(self.tracks):

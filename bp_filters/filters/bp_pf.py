@@ -25,9 +25,9 @@ class BPPF(PointBP):
 
     def __init__(
         self,
-        model: Model = Model(),
+        model: Model | None = None,
         *,
-        params: BPParameters = BPParameters(),
+        params: BPParameters | None = None,
         radar: Radar | None = None,
         num_particles: int = 1024,
         seed: int | None = None,
@@ -39,13 +39,16 @@ class BPPF(PointBP):
         self.rng = np.random.default_rng(seed)
 
     def predict(self, state: State, transition: np.ndarray, noise: np.ndarray) -> State:
-        acceleration = self.rng.standard_normal((self.num_particles, 2))
+        acceleration = self.rng.standard_normal((self.num_particles, self.model.dimensions))
         return moments(state.particles @ transition.T + acceleration @ noise.T)
 
     def alternatives(self, state: State, scan: Observations, gate: Gate) -> Alternatives:
         particles = state.particles
-        error = scan.residual(scan.values[gate.indices, None], particles[:, :2]) / scan.std
-        density = np.exp(-0.5 * np.sum(error**2, axis=-1)) / (2 * np.pi * np.prod(scan.std))
+        d = self.model.dimensions
+        error = scan.residual(scan.values[gate.indices, None], particles[:, :d]) / scan.std
+        density = np.exp(-0.5 * np.sum(error**2, axis=-1)) / (
+            (2 * np.pi) ** (d / 2) * np.prod(scan.std)
+        )
         likelihood = density.mean(axis=1)
         totals = density.sum(axis=1, keepdims=True)
         conditional = np.divide(density, totals, out=np.zeros_like(density), where=totals > 0)
@@ -66,12 +69,11 @@ class BPPF(PointBP):
         return Alternatives(likelihood, combine)
 
     def birth(self, scan: Observations, index: int) -> State:
-        d = scan.detections[index]
-        z = scan.values[index] + self.rng.normal(size=(self.num_particles, 2)) * scan.std
+        d = self.model.dimensions
+        initial = scan.detections[index].initial_state()
+        shape = (self.num_particles, d)
+        z = scan.values[index] + self.rng.normal(size=shape) * scan.std
         if scan.radar is not None:
-            unit = np.column_stack((np.cos(z[:, 1]), np.sin(z[:, 1])))
-            z = scan.radar.position + unit * z[:, :1]
-        velocity = self.rng.normal(
-            (d.vx, d.vy), self.model.velocity_std, (self.num_particles, 2)
-        )
+            z = scan.radar.positions(z)
+        velocity = self.rng.normal(initial[d:], self.model.velocity_std, shape)
         return moments(np.column_stack((z, velocity)))

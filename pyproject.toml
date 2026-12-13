@@ -33,7 +33,7 @@ packages = ["bp_filters", "bp_filters.filters", "bp_filters.util", "bp_filters.s
 "bp_filters.simulation" = "simulation"
 
 [tool.setuptools.package-data]
-"bp_filters.filters" = ["weights.npz"]
+"bp_filters.filters" = ["weights.npz", "weights_3d.npz"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
