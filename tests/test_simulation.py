@@ -13,11 +13,11 @@ from simulation.scenarios import generate_scenario
 
 
 def test_registry_and_compatible_scenarios():
-    assert FILTERS == ("bp-ekf", "bp-pf", "nebp", "ett-d")
+    assert FILTERS == ("bp-ekf", "bp-pf", "ne_bp", "ett")
     with pytest.raises(ValueError, match="extended"):
-        run_trial(["bp-pf", "ett-d"], scans=1)
+        run_trial(["bp-pf", "ett"], scans=1)
     with pytest.raises(ValueError, match="extended"):
-        run_trial(["ett-d"], scenario="extended", features=True)
+        run_trial(["ett"], scenario="extended", features=True)
     with pytest.raises(ValueError):
         run_trial(["ekf", "bp-ekf"])
     with pytest.raises(ValueError):
@@ -46,7 +46,7 @@ def test_appearance_changes_only_neural_inputs():
         assert all(not d.appearance for d in a.detections)
     for name in ["bp-ekf", "bp-pf"]:
         assert simple.scores[name] == featured.scores[name]
-    assert simple.scores["nebp"] != featured.scores["nebp"]
+    assert simple.scores["ne_bp"] != featured.scores["ne_bp"]
 
 
 def test_radar_trial_preserves_native_coordinates():
@@ -58,14 +58,14 @@ def test_radar_trial_preserves_native_coordinates():
 
 
 def test_extended_trial_has_individual_returns_and_five_state_reports():
-    trial = run_trial(["ett-d"], seed=7, scans=2)
+    trial = run_trial(["ett"], seed=7, scans=2)
     assert trial.scenario == "extended"
-    assert tuple(trial.reports) == ("ett-d",)
+    assert tuple(trial.reports) == ("ett",)
     assert trial.frames[0].truth.shape == (2, 5)
     assert len(trial.frames[0].observations) > 2
     assert trial.frames[0].extents.shape == (2, 2, 2)
-    assert all(x.shape[1] == 5 for x in trial.estimates["ett-d"])
-    assert not all(trial.bp_converged["ett-d"])
+    assert all(x.shape[1] == 5 for x in trial.estimates["ett"])
+    assert not all(trial.bp_converged["ett"])
 
 
 def test_cli_csv_rows(tmp_path, monkeypatch):
@@ -130,7 +130,7 @@ def test_extended_iteration_limit_reaches_stderr_and_csv(tmp_path, monkeypatch, 
     assert row["bp_converged"] == "False" and row["bp_iterations"] == "100"
 
 
-@pytest.mark.parametrize("names", [["bp-pf", "nebp"], ["ett-d"]])
+@pytest.mark.parametrize("names", [["bp-pf", "ne_bp"], ["ett"]])
 def test_optional_headless_plot(tmp_path, names):
     pytest.importorskip("matplotlib")
     from simulation.plot import plot_results
@@ -150,7 +150,7 @@ def test_optional_headless_plot(tmp_path, names):
         ["--filters", "bogus"],
         ["--scans", "0"],
         ["--clutter-rate", "-1"],
-        ["--filters", "ett-d", "--scenario", "crossing"],
+        ["--filters", "ett", "--scenario", "crossing"],
     ],
 )
 def test_invalid_cli_options(args, monkeypatch):

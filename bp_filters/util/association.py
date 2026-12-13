@@ -1,7 +1,8 @@
 """Sum-product association for point targets with uncertain existence.
 
-Based on compute_kappa_iota in BaiLiping/BPTargetHandover's TrackerBP.py
-and TrackerBP_centralized_EKF.py. Both backends use this solver.
+The message updates follow performDataAssociationBP.m in meyer-ucsd/MTT-PIEEE-18.
+Both backends share this solver, checked against compute_kappa_iota in
+BaiLiping/BPTargetHandover's TrackerBP.py and TrackerBP_centralized_EKF.py.
 """
 
 from dataclasses import dataclass

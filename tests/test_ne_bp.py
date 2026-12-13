@@ -1,4 +1,4 @@
-"""NEBP must use learned evidence in both passes without requiring PyTorch at runtime."""
+"""NE_BP must use learned evidence in both passes without requiring PyTorch at runtime."""
 
 import numpy as np
 import pytest
@@ -22,7 +22,7 @@ def test_birth_reliability_uses_learned_detector_scores_without_predecessors():
 
 
 def test_same_position_different_appearance_breaks_association_symmetry():
-    t = make_filter("nebp", seed=37)
+    t = make_filter("ne_bp", seed=37)
     a = Detection(50, 5, score=0.94, appearance=(1.2, -1, 0.3, 1))
     b = Detection(50, 5, score=0.94, appearance=(-1, 1, -1, -1))
     t.step([a, b])
@@ -35,7 +35,7 @@ def test_same_position_different_appearance_breaks_association_symmetry():
 
 
 def test_gated_pair_cannot_be_restored_by_the_network():
-    t = make_filter("nebp", seed=10)
+    t = make_filter("ne_bp", seed=10)
     t.step([Detection(20, 0)])
     t.step([Detection(200, 200)])
     assert t.association.hit[0, 0] == t.boost[0, 0] == 0
@@ -44,14 +44,14 @@ def test_gated_pair_cannot_be_restored_by_the_network():
 def test_neural_weights_cannot_be_missing_or_malformed(tmp_path):
     path = tmp_path / "weights.npz"
     with pytest.raises(FileNotFoundError):
-        make_filter("nebp", weights=path)
+        make_filter("ne_bp", weights=path)
     np.savez(path, junk=np.ones(3))
     with pytest.raises(ValueError, match="parameters"):
         GraphNetwork(path)
 
 
 def test_two_pass_iteration_cap_is_visible():
-    t = make_filter("nebp", seed=5, params=BPParameters(max_iterations=1))
+    t = make_filter("ne_bp", seed=5, params=BPParameters(max_iterations=1))
     t.step([Detection(10, 0)])
     t.step([Detection(10, 0)])
     assert t.iterations == 2 and not t.converged
@@ -59,7 +59,7 @@ def test_two_pass_iteration_cap_is_visible():
 
 def test_numpy_inference_matches_torch_training_network(tmp_path):
     torch = pytest.importorskip("torch")
-    from training.train_nebp import Network, example
+    from training.train_ne_bp import Network, example
 
     torch.manual_seed(8)
     net = Network().eval()

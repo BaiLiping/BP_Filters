@@ -1,7 +1,8 @@
 """One point-target BP scan, independent of the continuous state representation.
 
-Shared recursion adapted from TrackerBP.py and TrackerBP_centralized_EKF.py
-in BaiLiping/BPTargetHandover. The bp_pf and bp_ekf modules link to each source.
+The particle tracker originates in meyer-ucsd/MTT-PIEEE-18. The shared
+recursion uses the Python versions of particle BP and EKF in
+BaiLiping/BPTargetHandover. See bp_pf and bp_ekf for the source links.
 """
 
 from abc import ABC, abstractmethod

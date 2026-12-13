@@ -1,4 +1,4 @@
-"""ETT-D regression tests with synthetic, ungrouped observations."""
+"""ETT regression tests with synthetic, ungrouped observations."""
 
 import numpy as np
 import pytest
@@ -30,7 +30,7 @@ def test_messages_exclude_self_even_when_one_claim_dominates():
 
 
 def test_one_birth_per_return_reverse_order_and_only_lower_connections():
-    t = make_filter("ett-d")
+    t = make_filter("ett")
     points = cloud(5)
     graph, births = graph_for(t, points)
     np.testing.assert_array_equal(
@@ -46,7 +46,7 @@ def test_one_birth_per_return_reverse_order_and_only_lower_connections():
 
 def test_undamped_association_uses_every_raw_pass_including_last(monkeypatch):
     # This dense cloud has a two-cycle. Any averaging changes its trajectory.
-    graph, _ = graph_for(make_filter("ett-d"), cloud(6))
+    graph, _ = graph_for(make_filter("ett"), cloud(6))
     original = association.measurement_messages
     previous = []
 
@@ -70,9 +70,9 @@ def test_undamped_association_uses_every_raw_pass_including_last(monkeypatch):
 
 
 def test_undamped_reference_sequence_recovers_after_a_two_cycle():
-    # Reference values from the single-sensor ETT-D recursion with raw BP passes.
+    # Reference values from the single-sensor ETT recursion with raw BP passes.
     # A six-return scan oscillates. At pass 100 none of its proposals survive.
-    tracker = make_filter("ett-d")
+    tracker = make_filter("ett")
     points = cloud(6)
     assert tracker.step([Detection(*z) for z in points]) == []
     assert tracker.iterations == 100 and not tracker.converged
@@ -98,7 +98,7 @@ def test_undamped_reference_sequence_recovers_after_a_two_cycle():
 
 
 def test_isolated_returns_are_pruned_and_empty_scan_is_well_defined():
-    t = make_filter("ett-d")
+    t = make_filter("ett")
     assert t.step([]) == []
     assert t.converged and t.iterations == 2
     assert t.step([Detection(60, 0), Detection(0, -80)]) == []
@@ -109,7 +109,7 @@ def test_isolated_returns_are_pruned_and_empty_scan_is_well_defined():
 
 
 def test_one_return_odds_include_the_poisson_zero_count_and_one_anchor():
-    t = make_filter("ett-d")
+    t = make_filter("ett")
     graph, candidates = graph_for(t, cloud(1))
     alpha, iterations, converged = graph.solve()
     assert iterations == 2 and converged
@@ -121,7 +121,7 @@ def test_one_return_odds_include_the_poisson_zero_count_and_one_anchor():
 
 
 def test_multireturn_estimate_and_subsequent_extent_update():
-    t = make_filter("ett-d")
+    t = make_filter("ett")
     (obj,) = t.step([Detection(*z) for z in cloud(4)])
     assert t.converged and t.iterations == 6 and obj.track_id == 1
     assert obj.mean == pytest.approx([80.0871130476, 4.2440409294, 0, 0, 0])
@@ -140,7 +140,7 @@ def test_multireturn_estimate_and_subsequent_extent_update():
 
 def test_degree_input_matches_radian_input_with_displaced_sensor():
     radar = Radar(position=(-10, 4))
-    a, b = [make_filter("ett-d", radar=radar) for _ in range(2)]
+    a, b = [make_filter("ett", radar=radar) for _ in range(2)]
     xy = cloud(4)
     angle = np.arctan2(xy[:, 1], xy[:, 0])
     radius = np.linalg.norm(xy, axis=1)

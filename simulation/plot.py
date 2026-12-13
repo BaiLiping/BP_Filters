@@ -5,13 +5,13 @@ from pathlib import Path
 
 import numpy as np
 
-from bp_filters.filters.ett_d import DEFAULT_RADAR
+from bp_filters.filters.ett import DEFAULT_RADAR
 from bp_filters.util.extent import matrix_root
 
 from .experiment import POINT_RADAR, Trial, mean_distances
 from .scenarios import to_xy
 
-_COLORS = {"bp-ekf": "#00689D", "bp-pf": "#C4481B", "nebp": "#008264", "ett-d": "#00689D"}
+_COLORS = {"bp-ekf": "#00689D", "bp-pf": "#C4481B", "ne_bp": "#008264", "ett": "#00689D"}
 _TRUTH = "#172F47"
 _CAPPED = "#C4481B"
 
@@ -30,7 +30,7 @@ def _limits(points, margin):
 def _paths(axis, first: Trial, name: str):
     truth = np.vstack([frame.truth[:, :2] for frame in first.frames])
     measurements = np.vstack([frame.measurements for frame in first.frames])
-    extended = name == "ett-d"
+    extended = name == "ett"
     if first.measurement_model == "range-bearing":
         measurements = to_xy(measurements, DEFAULT_RADAR if extended else POINT_RADAR)
     # Zoom in on the objects. Radar clutter may be outside the displayed window.
@@ -65,7 +65,7 @@ def _paths(axis, first: Trial, name: str):
 def _extents(axis, trial):
     # Pick the earliest frame with the most matched centers. The score panel
     # below always includes every scan, including those without a report.
-    scores = trial.scores["ett-d"]
+    scores = trial.scores["ett"]
     index = max(range(len(scores)), key=lambda i: len(scores[i].assignment))
     frame = trial.frames[index]
     z = to_xy(frame.measurements, DEFAULT_RADAR)
@@ -82,15 +82,15 @@ def _extents(axis, trial):
         ellipse(
             state[:2], matrix_root(frame.extents[i]), _TRUTH, "Truth" if i == 0 else None, "-"
         )
-    for i, report in enumerate(trial.reports["ett-d"][index]):
+    for i, report in enumerate(trial.reports["ett"][index]):
         ellipse(
             report.mean[:2],
             report.extent,
-            _COLORS["ett-d"],
+            _COLORS["ett"],
             "Estimates" if i == 0 else None,
             "--",
         )
-    centers = np.vstack((frame.truth[:, :2], trial.estimates["ett-d"][index][:, :2]))
+    centers = np.vstack((frame.truth[:, :2], trial.estimates["ett"][index][:, :2]))
     axis.set(
         **_limits(centers if len(centers) else np.zeros((1, 2)), 9),
         aspect="equal",

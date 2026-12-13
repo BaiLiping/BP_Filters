@@ -19,7 +19,7 @@ from ..util.neural import GraphNetwork, edge_features, motion_features
 from .bp_pf import BPPF
 
 
-class NEBP(BPPF):
+class NE_BP(BPPF):
     """Two BP passes with learned false alarm rejection and edge corrections."""
 
     def __init__(

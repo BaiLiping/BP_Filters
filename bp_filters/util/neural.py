@@ -77,7 +77,7 @@ class GraphNetwork:
         shapes = _shapes()
         with np.load(path, allow_pickle=False) as data:
             if set(data.files) != set(shapes):
-                raise ValueError("Unexpected NEBP model parameters")
+                raise ValueError("Unexpected NE_BP model parameters")
             self.params = {key: data[key] for key in shapes}
         for key, value in self.params.items():
             if (
@@ -85,7 +85,7 @@ class GraphNetwork:
                 or value.dtype != np.float32
                 or not np.isfinite(value).all()
             ):
-                raise ValueError(f"Invalid NEBP parameter {key}")
+                raise ValueError(f"Invalid NE_BP parameter {key}")
 
     def mlp(self, name: str, inputs: np.ndarray) -> np.ndarray:
         def affine(x, layer):

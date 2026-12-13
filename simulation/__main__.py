@@ -14,7 +14,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         prog="bp-simulate",
         description=__doc__,
-        epilog="Try bp-simulate --scenario crossing --filters bp-ekf bp-pf nebp --seed 7",
+        epilog="Try bp-simulate --scenario crossing --filters bp-ekf bp-pf ne_bp --seed 7",
     )
     parser.add_argument(
         "--filters",
@@ -27,7 +27,7 @@ def main() -> None:
         "--scenario",
         choices=(*SCENARIOS, "extended"),
         metavar="NAME",
-        help="Choose " + ", ".join(SCENARIOS) + " or extended (ETT-D only)",
+        help="Choose " + ", ".join(SCENARIOS) + " or extended (ETT only)",
     )
     parser.add_argument("--scans", type=int, default=101, help="Frames per trial (default 101)")
     parser.add_argument(
@@ -52,7 +52,7 @@ def main() -> None:
         help="Simulate detector scores and appearance for point targets",
     )
     parser.add_argument(
-        "--particles", type=int, default=1024, help="Particles per track for BP-PF and NEBP"
+        "--particles", type=int, default=1024, help="Particles per track for BP-PF and NE_BP"
     )
     parser.add_argument("--output", type=Path, help="Save per-scan scores to this CSV file")
     parser.add_argument("--plot", type=Path, help="Save a figure, e.g. results/crossing.png")

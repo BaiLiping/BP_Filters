@@ -1,23 +1,28 @@
 # Source acknowledgments
 
-## BP-EKF and BP-PF
+## BP-EKF
 
-The point-target implementations follow [Bai et al.](https://doi.org/10.1109/GLOBECOM59602.2025.11432274)
-and Liping Bai's
-[BPTargetHandover](https://github.com/BaiLiping/BPTargetHandover/tree/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd)
-(Copyright © 2025 Liping Bai, MIT). That project credits
-[Meyer et al.](https://github.com/meyer-ucsd/MTT-PIEEE-18).
+BP-EKF adapts [`TrackerBP_centralized_EKF.py`](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP_centralized_EKF.py)
+from Liping Bai's [BPTargetHandover](https://github.com/BaiLiping/BPTargetHandover)
+(Copyright © 2025 Liping Bai, MIT). See [Bai et al.](https://doi.org/10.1109/GLOBECOM59602.2025.11432274).
 
-- BP-EKF adapts [`TrackerBP_centralized_EKF.py`](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP_centralized_EKF.py).
-- BP-PF adapts [`TrackerBP.py`](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP.py).
+## BP-PF
+
+The upstream particle tracker is Florian Meyer's
+[meyer-ucsd/MTT-PIEEE-18](https://github.com/meyer-ucsd/MTT-PIEEE-18).
+The MATLAB reference includes [`trackerBP.m`](https://github.com/meyer-ucsd/MTT-PIEEE-18/blob/d2e02df90d85aca5ad1120d80f8ba66946e903ca/trackerBP.m)
+and [`performDataAssociationBP.m`](https://github.com/meyer-ucsd/MTT-PIEEE-18/blob/d2e02df90d85aca5ad1120d80f8ba66946e903ca/performDataAssociationBP.m).
+See [Meyer et al.](https://doi.org/10.1109/JPROC.2018.2789427) for the method.
+The intermediate Python adaptation is [`TrackerBP.py`](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP.py)
+in BPTargetHandover (Copyright © 2025 Liping Bai, MIT).
 
 The implementation here shares the association and existence updates across
 the two state representations. The [filter guide](docs/filters.md) explains
 the numerical and modeling choices.
 
-## ETT-D
+## ETT
 
-ETT-D adapts Liping Bai's `EOTFilterEKF` from
+ETT adapts Liping Bai's `EOTFilterEKF` from
 [BaiLiping/EO_Target_Handover](https://github.com/BaiLiping/EO_Target_Handover/blob/06436511b8ba2e53df1ed80cfbd1ff7cc667d36d/Filters/EOT/distributed_EOT/EOT_Filter_EKF.py)
 (`Filters/EOT/distributed_EOT/EOT_Filter_EKF.py`, private).
 It combines the individual-return association model of
@@ -26,7 +31,7 @@ Gaussian and inverse-Wishart updates. This version removes the upstream
 averaging between association passes. It runs independently of the source
 repository.
 
-## NEBP
+## NE_BP
 
 The graph network and two-pass update adapt Mingchao Liang's
 [NEBPMOT](https://github.com/Peterbotliang/NEBPMOT/tree/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea),

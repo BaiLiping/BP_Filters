@@ -1,4 +1,4 @@
-"""Single-sensor ETT-D with a coordinated-turn EKF and inverse-Wishart extents.
+"""Single-sensor ETT with a coordinated-turn EKF and inverse-Wishart extents.
 
 Adapted from Liping Bai's EOTFilterEKF in EO_Target_Handover (private).
 Here each association pass replaces the messages directly without averaging.
@@ -31,7 +31,7 @@ class ExtendedTrack:
     dof: float
 
 
-class ETTD:
+class ETT:
     """Track extended targets from unordered individual returns at one sensor."""
 
     def __init__(self, model: ExtendedModel = ExtendedModel(), *, radar: Radar = DEFAULT_RADAR):

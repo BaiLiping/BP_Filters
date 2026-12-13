@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from bp_filters.filters.ett_d import DEFAULT_RADAR
+from bp_filters.filters.ett import DEFAULT_RADAR
 from bp_filters.model import ExtendedModel, Radar, RangeBearing
 from bp_filters.util.extent import expected_returns, turn
 from bp_filters.util.kinematics import polar

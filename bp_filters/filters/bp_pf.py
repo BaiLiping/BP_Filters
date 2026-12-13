@@ -1,7 +1,10 @@
 """Particle BP with a bootstrap prediction and systematic resampling.
 
-Single-sensor adaptation of Liping Bai's TrackerBP in BPTargetHandover.
-https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP.py
+The upstream particle tracker is Florian Meyer's MTT-PIEEE-18.
+https://github.com/meyer-ucsd/MTT-PIEEE-18
+
+This single-sensor version builds on the Python adaptation in
+BaiLiping/BPTargetHandover (TrackerBP.py).
 """
 
 import numpy as np

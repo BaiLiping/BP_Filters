@@ -10,7 +10,7 @@ Use `bp-simulate` after installing the package. Equivalent commands are
 ## Run a paired experiment
 
 ```bash
-bp-simulate --scenario crossing --filters bp-ekf bp-pf nebp \
+bp-simulate --scenario crossing --filters bp-ekf bp-pf ne_bp \
   --measurement-model range-bearing --features --particles 1024 \
   --scans 101 --trials 2 --seed 7 --clutter-rate 10 \
   --output results/radar.csv --plot results/radar.png
@@ -48,8 +48,8 @@ The encounter in the crossing scenarios occurs at `scans // 2`.
 | `multiple-changes` | Pairs of targets can enter and leave at the same time. Try 161 scans. |
 | `extended` | Two turning objects produce scattered groups of individual radar returns. |
 
-`--filters all` runs the three point trackers for a point scenario or ETT-D
-for the extended scenario. Choosing `--filters ett-d` alone selects
+`--filters all` runs the three point trackers for a point scenario or ETT
+for the extended scenario. Choosing `--filters ett` alone selects
 `extended` automatically.
 
 ### Point detections
@@ -72,13 +72,13 @@ the trial use metres and radians. Plots convert them to Cartesian positions.
 Target scores follow Beta(5, 2), and false alarm scores follow Beta(2, 5).
 Each target has a persistent standard normal signature. Each clutter return
 gets an independent one. All descriptors receive additional Gaussian noise
-with standard deviation 0.18. Only NEBP uses the extra evidence. No tracker
+with standard deviation 0.18. Only NE_BP uses the extra evidence. No tracker
 receives ground truth, a source label or a true object ID.
 
 ### Extended returns
 
 ```bash
-bp-simulate --scenario extended --filters ett-d --scans 31 --seed 7 \
+bp-simulate --scenario extended --filters ett --scans 31 --seed 7 \
   --output results/extended.csv --plot results/extended.png
 ```
 
@@ -87,7 +87,7 @@ a radar at the origin with a 120 m radius. The visible area and radar
 resolution determine the Poisson return rate for each object. Individual
 points scatter around its center and receive independent range and bearing
 noise (0.5 m and 0.5° standard deviations). False returns are uniform in
-the radar disk with a mean count of 15 per scan. ETT-D sees the individual
+the radar disk with a mean count of 15 per scan. ETT sees the individual
 returns in shuffled order, with no clustering.
 
 The [example](extended.png) has mean GOSPA **6.610 m**. On **24 of 31**
@@ -110,13 +110,13 @@ gospa² = localization_sq + missed_sq + false_sq
 GOSPA here measures center positions and counts. It does not penalize ID
 switches or errors in shape. Inspect `reports` to investigate those. The
 CSV includes `bp_iterations` and `bp_converged` for each filter and scan.
-NEBP adds the iterations of both BP solves and requires both to converge.
+NE_BP adds the iterations of both BP solves and requires both to converge.
 
 ```python
 from bp_filters.simulation.experiment import run_trial
 
-trial = run_trial(["ett-d"], scans=12, seed=7)
-for scan, reports in enumerate(trial.reports["ett-d"]):
+trial = run_trial(["ett"], scans=12, seed=7)
+for scan, reports in enumerate(trial.reports["ett"]):
     for track in reports:
         print(scan, track.track_id, track.mean[:2], track.extent_covariance)
 ```
@@ -126,9 +126,9 @@ for scan, reports in enumerate(trial.reports["ett-d"]):
 Each row below averages 2,020 scans per filter on the crossing scenario
 (seeds 100 through 119, 101 scans each, 1,024 particles per particle track).
 All values are mean GOSPA in metres. The final column counts scans that
-reached the BP limit in the order BP-EKF / BP-PF / NEBP.
+reached the BP limit in the order BP-EKF / BP-PF / NE_BP.
 
-| Sensor | Extra features | BP-EKF | BP-PF | NEBP | Capped scans |
+| Sensor | Extra features | BP-EKF | BP-PF | NE_BP | Capped scans |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Cartesian | Off | 2.373 | 2.404 | 2.411 | 0 / 0 / 0 |
 | Cartesian | On | 2.373 | 2.404 | 2.312 | 0 / 0 / 0 |

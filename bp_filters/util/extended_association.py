@@ -1,4 +1,4 @@
-"""Individual-return belief propagation for ETT-D.
+"""Individual-return belief propagation for ETT.
 
 Adapted from EOTFilterEKF.associate_bp in BaiLiping/EO_Target_Handover
 (private). This version passes the raw measurement messages to the next

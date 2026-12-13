@@ -1,7 +1,7 @@
 # Filter guide
 
 [Quick start](../README.md) · [Models](../bp_filters/model.py) ·
-[Simulations](../simulation/) · [NEBP training](../training/)
+[Simulations](../simulation/) · [NE_BP training](../training/)
 
 Choose a filter by considering how many returns an object can produce.
 A point target produces zero or one detection. An extended object can
@@ -80,11 +80,16 @@ to evaluate every pair in the field of view.
 
 ### Inputs and differences from the point-target source
 
-Both modes adapt [BaiLiping/BPTargetHandover](https://github.com/BaiLiping/BPTargetHandover)
-to a single sensor. BP-EKF follows [`TrackerBP_centralized_EKF.py`](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP_centralized_EKF.py).
-BP-PF follows [`TrackerBP.py`](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP.py).
-The underlying message passing is described by
-[Meyer et al.](https://doi.org/10.1109/JPROC.2018.2789427).
+BP-EKF follows [`TrackerBP_centralized_EKF.py`](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP_centralized_EKF.py)
+in BaiLiping/BPTargetHandover.
+
+BP-PF originates in Florian Meyer's [meyer-ucsd/MTT-PIEEE-18](https://github.com/meyer-ucsd/MTT-PIEEE-18).
+See [`trackerBP.m`](https://github.com/meyer-ucsd/MTT-PIEEE-18/blob/d2e02df90d85aca5ad1120d80f8ba66946e903ca/trackerBP.m)
+for the particle recursion and [`performDataAssociationBP.m`](https://github.com/meyer-ucsd/MTT-PIEEE-18/blob/d2e02df90d85aca5ad1120d80f8ba66946e903ca/performDataAssociationBP.m)
+for message passing. [Meyer et al.](https://doi.org/10.1109/JPROC.2018.2789427)
+describe the underlying method. The single-sensor implementation here builds
+on the intermediate Python adaptation [`TrackerBP.py`](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP.py)
+in BaiLiping/BPTargetHandover.
 
 - `Detection(x, y, vx, vy)` uses world coordinates in metres and m/s.
   Velocities initialize new tracks. A radar tracker accepts converted
@@ -102,7 +107,7 @@ The underlying message passing is described by
 
 ## Neural enhanced BP
 
-[NEBP](../bp_filters/filters/nebp.py) adapts
+[NE_BP](../bp_filters/filters/ne_bp.py) adapts
 [Peterbotliang/NEBPMOT](https://github.com/Peterbotliang/NEBPMOT)
 and follows [Liang and Meyer](https://arxiv.org/abs/2212.08340), equations 31–40.
 The graph updates come from [`utils/gnn.py`](https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/gnn.py)
@@ -110,7 +115,7 @@ and the two-pass association from [`utils/sequential_bp.py`](https://github.com/
 The compact feature encoder and [simulation-trained weights](../training/)
 are specific to BP Filters.
 
-NEBP inherits particle prediction, conditional likelihoods and resampling
+NE_BP inherits particle prediction, conditional likelihoods and resampling
 from BP-PF. The following operations replace the association stage.
 
 1. Solve the ordinary graph. Build motion features from position, velocity,
@@ -140,7 +145,7 @@ to the input features and network width for simulation.
 
 ## Extended target tracking
 
-[ETT-D](../bp_filters/filters/ett_d.py) adapts the single-sensor `EOTFilterEKF`
+[ETT](../bp_filters/filters/ett.py) adapts the single-sensor `EOTFilterEKF`
 in [BaiLiping/EO_Target_Handover](https://github.com/BaiLiping/EO_Target_Handover/blob/06436511b8ba2e53df1ed80cfbd1ff7cc667d36d/Filters/EOT/distributed_EOT/EOT_Filter_EKF.py)
 (`Filters/EOT/distributed_EOT/EOT_Filter_EKF.py`, private).
 The upstream `associate_bp` averages successive measurement messages.
@@ -173,7 +178,7 @@ analytical EKF and inverse-Wishart updates. It keeps one tracker per sensor.
 Every pass directly replaces the measurement messages. Starting on pass
 two, a maximum absolute change below `1e-5` ends iteration. If the messages
 oscillate, pass 100 supplies the output and `tracker.converged` is false.
-For example, the [regression test](../tests/test_ett_d.py) checks that the
+For example, the [regression test](../tests/test_ett.py) checks that the
 next pass receives the exact messages just computed, including in a two-cycle.
 
 An [extended estimate](../bp_filters/model.py) includes the extent covariance
@@ -192,7 +197,7 @@ from bp_filters import Detection, make_filter
 
 rng = np.random.default_rng(433)
 points = rng.normal([80, 4], [1.4, 1.3], size=(4, 2))
-tracker = make_filter("ett-d")
+tracker = make_filter("ett")
 tracks = tracker.step([Detection(x, y) for x, y in points])
 print(tracker.converged, tracker.iterations)  # True 6
 print(tracks[0].mean[:2].round(2))  # [80.09  4.24]
@@ -205,12 +210,12 @@ comparisons were also run during development to check the adaptations.
 
 | Component | Comparison | Result |
 | --- | --- | --- |
-| Point BP | Matched association factors on 50 random graphs for each of the two source implementations | Maximum absolute difference below 5 × 10⁻⁹ in messages and assignment marginals. Motion and birth changes are described above. |
-| NEBP | 64 synthetic graphs with the same weights, embedded inputs and edge mask in NumPy and the [upstream graph network](https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/gnn.py) | Maximum absolute differences below 3 × 10⁻⁷ in detection probability and 7 × 10⁻⁶ in edge logits. This checks the graph operations only. |
-| ETT-D | The single-sensor EOT EKF recursion with pass averaging removed, on the [31-scan example](../simulation/README.md#extended-returns) and 36 additional scans with clusters, clutter, boundary returns and empty scans | Identical retained and reported IDs, pass counts and convergence flags on all 67 scans. Maximum absolute difference below 8 × 10⁻¹¹ over state means, covariances, existence, extent and degrees of freedom. |
+| Point BP | Matched association factors on 50 random graphs for each of the two Python trackers in BPTargetHandover | Maximum absolute difference below 5 × 10⁻⁹ in messages and assignment marginals. Motion and birth changes are described above. |
+| NE_BP | 64 synthetic graphs with the same weights, embedded inputs and edge mask in NumPy and the [upstream graph network](https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/gnn.py) | Maximum absolute differences below 3 × 10⁻⁷ in detection probability and 7 × 10⁻⁶ in edge logits. This checks the graph operations only. |
+| ETT | The single-sensor EOT EKF recursion with pass averaging removed, on the [31-scan example](../simulation/README.md#extended-returns) and 36 additional scans with clusters, clutter, boundary returns and empty scans | Identical retained and reported IDs, pass counts and convergence flags on all 67 scans. Maximum absolute difference below 8 × 10⁻¹¹ over state means, covariances, existence, extent and degrees of freedom. |
 
 Agreement with the undamped reference includes its oscillations. In the
-[three-scan regression](../tests/test_ett_d.py), six nearby returns cause a
+[three-scan regression](../tests/test_ett.py), six nearby returns cause a
 two-cycle that leaves no track at pass 100. The following scans acquire a
 track and update its extent. To inspect these cases, check `converged` after
 each step and keep the original measurement order when replaying a scan.

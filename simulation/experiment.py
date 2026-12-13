@@ -8,14 +8,14 @@ from pathlib import Path
 import numpy as np
 
 from bp_filters.filters import FILTERS, canonical_name, make_filter
-from bp_filters.filters.ett_d import DEFAULT_RADAR
+from bp_filters.filters.ett import DEFAULT_RADAR
 from bp_filters.model import Estimate, ExtendedModel, Model, Radar
 from bp_filters.util.gospa import GOSPA, calculate_gospa
 
 from .extended import generate_extended
 from .scenarios import Scan, generate_scenario
 
-POINT_FILTERS = tuple(name for name in FILTERS if name != "ett-d")
+POINT_FILTERS = tuple(name for name in FILTERS if name != "ett")
 POINT_RADAR = Radar(max_range=300 * np.sqrt(2))
 
 
@@ -39,7 +39,7 @@ class Trial:
 
 def filter_names(filters: Sequence[str], scenario: str) -> list[str]:
     """An extended object can produce several returns, a point object at most one."""
-    compatible = ["ett-d"] if scenario == "extended" else list(POINT_FILTERS)
+    compatible = ["ett"] if scenario == "extended" else list(POINT_FILTERS)
     if list(filters) == ["all"]:
         return compatible
     names = [canonical_name(f) for f in filters]
@@ -47,7 +47,7 @@ def filter_names(filters: Sequence[str], scenario: str) -> list[str]:
         raise ValueError("Choose at least one filter, each only once")
     if not set(names) <= set(compatible):
         raise ValueError(
-            "Use ett-d alone with --scenario extended and point filters with point scenarios"
+            "Use ett alone with --scenario extended and point filters with point scenarios"
         )
     return names
 
@@ -65,7 +65,7 @@ def simulation_filter(
     if not 0 <= clutter_rate < np.inf:
         raise ValueError("clutter_rate must be nonnegative and finite")
     rate = max(clutter_rate, 1e-9)
-    if name == "ett-d":
+    if name == "ett":
         return make_filter(
             name, model=ExtendedModel(clutter_rate=rate), radar=radar or DEFAULT_RADAR
         )
@@ -86,7 +86,7 @@ def run_trial(
 ) -> Trial:
     """Run one sequence without giving the trackers ground truth or source labels."""
     if scenario is None:
-        scenario = "extended" if list(filters) == ["ett-d"] else "crossing"
+        scenario = "extended" if list(filters) == ["ett"] else "crossing"
     names = filter_names(filters, scenario)
     extended = scenario == "extended"
     if measurement_model is None:
@@ -114,7 +114,7 @@ def run_trial(
     }
     if extended:
         frames = generate_extended(
-            scans, seed, trackers["ett-d"].model, clutter_rate=clutter_rate
+            scans, seed, trackers["ett"].model, clutter_rate=clutter_rate
         )
     else:
         frames = generate_scenario(
@@ -206,6 +206,6 @@ def write_metrics(path: Path, trials: Sequence[Trial]) -> None:
                             trial.iterations[name][i],
                             trial.measurement_model,
                             trial.features,
-                            trial.num_particles if name in ("bp-pf", "nebp") else None,
+                            trial.num_particles if name in ("bp-pf", "ne_bp") else None,
                         ]
                     )

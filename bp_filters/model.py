@@ -185,7 +185,7 @@ class BPParameters:
 
 @dataclass(frozen=True)
 class ExtendedEstimate(Estimate):
-    """Five-state ETT-D posterior. The extent factor A satisfies A Aᵀ = E."""
+    """Five-state ETT posterior. The extent factor A satisfies A Aᵀ = E."""
 
     extent: np.ndarray
     extent_covariance: np.ndarray
@@ -194,7 +194,7 @@ class ExtendedEstimate(Estimate):
 
 @dataclass(frozen=True)
 class ExtendedModel:
-    """Single-sensor ETT-D priors and resolution-dependent return count model."""
+    """Single-sensor ETT priors and resolution-dependent return count model."""
 
     survival_probability: float = 0.95
     clutter_rate: float = 15.0

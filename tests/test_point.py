@@ -9,7 +9,7 @@ from bp_filters import BPParameters, Detection, Model, Radar, RangeBearing, make
 from bp_filters.filters.bp_pf import moments
 from bp_filters.util.kinematics import Observations, motion, radar_covariance
 
-NAMES = ("bp-ekf", "bp-pf", "nebp")
+NAMES = ("bp-ekf", "bp-pf", "ne_bp")
 
 
 def tracker(name, **kwargs):

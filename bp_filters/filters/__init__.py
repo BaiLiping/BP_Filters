@@ -2,17 +2,17 @@
 
 from .bp_ekf import BPEKF
 from .bp_pf import BPPF
-from .ett_d import ETTD
-from .nebp import NEBP
+from .ett import ETT
+from .ne_bp import NE_BP
 
-_CLASSES = {"bp-ekf": BPEKF, "bp-pf": BPPF, "nebp": NEBP, "ett-d": ETTD}
+_CLASSES = {"bp-ekf": BPEKF, "bp-pf": BPPF, "ne_bp": NE_BP, "ett": ETT}
 FILTERS = tuple(_CLASSES)
 ALIASES = {
     "ekf": "bp-ekf",
     "particle": "bp-pf",
     "bp-particle": "bp-pf",
-    "nebpmot": "nebp",
-    "nebp-mot": "nebp",
+    "nebpmot": "ne_bp",
+    "nebp-mot": "ne_bp",
 }
 
 

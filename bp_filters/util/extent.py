@@ -1,4 +1,4 @@
-"""Coordinated-turn kinematics, radar visibility and random-matrix updates for ETT-D."""
+"""Coordinated-turn kinematics, radar visibility and random-matrix updates for ETT."""
 
 from math import cos, pi, sin, sqrt
 

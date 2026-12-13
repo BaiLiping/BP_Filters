@@ -1,7 +1,7 @@
 # Training the neural BP tracker
 
 [Quick start](../README.md) · [Filter equations](../docs/filters.md#neural-enhanced-bp) ·
-[Trainer](train_nebp.py) · [NumPy inference](../bp_filters/util/neural.py)
+[Trainer](train_ne_bp.py) · [NumPy inference](../bp_filters/util/neural.py)
 
 The package includes [trained parameters](../bp_filters/filters/weights.npz).
 Only training and the optional inference parity test need PyTorch.
@@ -35,9 +35,9 @@ bundled file intact.
 
 ```bash
 python -m pip install -e ".[train,dev]"
-python -m training.train_nebp --seed 314159 --graphs 4096 --epochs 16 \
+python -m training.train_ne_bp --seed 314159 --graphs 4096 --epochs 16 \
   --output results/weights.npz
-python -m pytest -q tests/test_nebp.py
+python -m pytest -q tests/test_ne_bp.py
 ```
 
 Each example contains six predicted tracks and ten detections drawn around
@@ -60,7 +60,7 @@ Use the new weights explicitly to compare them with the packaged model.
 ```python
 from bp_filters import Detection, make_filter
 
-tracker = make_filter("nebp", seed=7, weights="results/weights.npz")
+tracker = make_filter("ne_bp", seed=7, weights="results/weights.npz")
 tracker.step([Detection(50, 5, score=0.93, appearance=(1.2, -1, 0.3, 1))])
 tracker.step([Detection(51, 5, score=0.91, appearance=(1.1, -1, 0.2, 1))])
 print(tracker.reliability, tracker.boost, tracker.association.hit)
@@ -68,6 +68,6 @@ print(tracker.reliability, tracker.boost, tracker.association.hit)
 
 The archive holds 32 named float32 parameter arrays. Inference checks all
 names, shapes and finite values and loads with `allow_pickle=False`. The
-[parity test](../tests/test_nebp.py) compares logits from the NumPy and
+[parity test](../tests/test_ne_bp.py) compares logits from the NumPy and
 PyTorch implementations. For tracking results on a separate sequence,
 see the [simulation comparison](../simulation/README.md#reproduce-the-point-comparison).

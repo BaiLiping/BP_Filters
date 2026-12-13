@@ -15,7 +15,15 @@ references:
         given-names: Liping
     repository-code: "https://github.com/BaiLiping/BPTargetHandover"
     commit: "d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd"
-    notes: "Source for BP-EKF and BP-PF."
+    notes: "Source for BP-EKF and the intermediate Python adaptation of particle BP."
+  - type: software
+    title: "MTT-PIEEE-18"
+    authors:
+      - family-names: Meyer
+        given-names: Florian
+    repository-code: "https://github.com/meyer-ucsd/MTT-PIEEE-18"
+    commit: "d2e02df90d85aca5ad1120d80f8ba66946e903ca"
+    notes: "Upstream source for BP-PF."
   - type: software
     title: "Neural Enhanced Belief Propagation for Multiobject Tracking (NEBPMOT)"
     authors:
@@ -23,7 +31,7 @@ references:
         given-names: Mingchao
     repository-code: "https://github.com/Peterbotliang/NEBPMOT"
     commit: "0a54dc85dceae5387015d4c10fe2dd81f0cc97ea"
-    notes: "Source for the NEBP graph network and two-pass association."
+    notes: "Source for the NE_BP graph network and two-pass association."
   - type: software
     title: "EO_Target_Handover"
     authors:
@@ -31,7 +39,7 @@ references:
         given-names: Liping
     repository-code: "https://github.com/BaiLiping/EO_Target_Handover"
     commit: "06436511b8ba2e53df1ed80cfbd1ff7cc667d36d"
-    notes: "Private EOT implementation of ETT-D. BP Filters uses undamped association."
+    notes: "Private EOT implementation of ETT. BP Filters uses undamped association."
 keywords:
   - multi-object tracking
   - belief propagation
