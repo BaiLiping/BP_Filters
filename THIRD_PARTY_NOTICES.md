@@ -22,14 +22,17 @@ the numerical and modeling choices.
 
 ## ETT
 
-ETT adapts Liping Bai's `EOTFilterEKF` from
+The upstream source for ETT is Florian Meyer's
+[meyer-ucsd/EOT-TSP-21](https://github.com/meyer-ucsd/EOT-TSP-21).
+The MATLAB reference implements the individual-return model of
+[Meyer and Williams](https://arxiv.org/abs/2103.11279) in
+[`eotEllipticalShape.m`](https://github.com/meyer-ucsd/EOT-TSP-21/blob/c20402f637e9ac7775c3b6973076d7aab58b66f4/eotEllipticalShape.m)
+and [`dataAssociationBP.m`](https://github.com/meyer-ucsd/EOT-TSP-21/blob/c20402f637e9ac7775c3b6973076d7aab58b66f4/_common/dataAssociationBP.m).
+
+The intermediate Python adaptation is Liping Bai's `EOTFilterEKF` in
 [BaiLiping/EO_Target_Handover](https://github.com/BaiLiping/EO_Target_Handover/blob/06436511b8ba2e53df1ed80cfbd1ff7cc667d36d/Filters/EOT/distributed_EOT/EOT_Filter_EKF.py)
-(`Filters/EOT/distributed_EOT/EOT_Filter_EKF.py`, private).
-It combines the individual-return association model of
-[Meyer and Williams](https://arxiv.org/abs/2103.11279) with analytical
-Gaussian and inverse-Wishart updates. This version removes the upstream
-averaging between association passes. It runs independently of the source
-repository.
+(private). BP Filters retains its EKF and inverse-Wishart updates and
+removes its averaging between association passes.
 
 ## NE_BP
 

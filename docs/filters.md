@@ -145,15 +145,19 @@ to the input features and network width for simulation.
 
 ## Extended target tracking
 
-[ETT](../bp_filters/filters/ett.py) adapts the single-sensor `EOTFilterEKF`
-in [BaiLiping/EO_Target_Handover](https://github.com/BaiLiping/EO_Target_Handover/blob/06436511b8ba2e53df1ed80cfbd1ff7cc667d36d/Filters/EOT/distributed_EOT/EOT_Filter_EKF.py)
-(`Filters/EOT/distributed_EOT/EOT_Filter_EKF.py`, private).
-The upstream `associate_bp` averages successive measurement messages.
-Here [`ReturnGraph.solve`](../bp_filters/util/extended_association.py)
-uses each new message directly, including the last pass.
-The graph follows the measurement-oriented model in
-[Meyer and Williams](https://arxiv.org/abs/2103.11279). This variant uses
-analytical EKF and inverse-Wishart updates. It keeps one tracker per sensor.
+[ETT](../bp_filters/filters/ett.py) originates in Florian Meyer's
+[meyer-ucsd/EOT-TSP-21](https://github.com/meyer-ucsd/EOT-TSP-21).
+The MATLAB tracker uses particles for kinematics and extent. Its
+[`dataAssociationBP.m`](https://github.com/meyer-ucsd/EOT-TSP-21/blob/c20402f637e9ac7775c3b6973076d7aab58b66f4/_common/dataAssociationBP.m)
+computes the measurement messages for the individual-return model of
+[Meyer and Williams](https://arxiv.org/abs/2103.11279).
+
+The intermediate Python adaptation, `EOTFilterEKF` in
+[BaiLiping/EO_Target_Handover](https://github.com/BaiLiping/EO_Target_Handover/blob/06436511b8ba2e53df1ed80cfbd1ff7cc667d36d/Filters/EOT/distributed_EOT/EOT_Filter_EKF.py)
+(private), uses analytical EKF and inverse-Wishart updates and averages
+successive measurement messages. BP Filters keeps the analytical updates.
+Its [`ReturnGraph.solve`](../bp_filters/util/extended_association.py) uses
+each new message directly, including the last pass.
 
 1. Predict `[x, y, heading, speed, turn_rate]` under coordinated turns.
    Angles are in radians. Rotate the extent by `turn_rate × dt`.

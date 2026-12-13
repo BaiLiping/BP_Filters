@@ -19,15 +19,15 @@ upstream source. [CITATION.cff](CITATION.cff) records the reference revisions.
 | [`bp-ekf`](bp_filters/filters/bp_ekf.py) | [BaiLiping/BPTargetHandover · EKF](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP_centralized_EKF.py) | 0 or 1 | Extended Kalman update with a mixture over assignments |
 | [`bp-pf`](bp_filters/filters/bp_pf.py) | [meyer-ucsd/MTT-PIEEE-18](https://github.com/meyer-ucsd/MTT-PIEEE-18) | 0 or 1 | Weighted particles with systematic resampling |
 | [`ne_bp`](bp_filters/filters/ne_bp.py) | [Peterbotliang/NEBPMOT · tracker](https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/sequential_bp.py) and [graph network](https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/gnn.py) | 0 or 1 | Particle BP, neural corrections and a second BP pass |
-| [`ett`](bp_filters/filters/ett.py) | [BaiLiping/EO_Target_Handover · EOT](https://github.com/BaiLiping/EO_Target_Handover/blob/06436511b8ba2e53df1ed80cfbd1ff7cc667d36d/Filters/EOT/distributed_EOT/EOT_Filter_EKF.py) (private) | 0 or more | Undamped association, coordinated-turn EKF and inverse-Wishart extent |
+| [`ett`](bp_filters/filters/ett.py) | [meyer-ucsd/EOT-TSP-21](https://github.com/meyer-ucsd/EOT-TSP-21) | 0 or more | Undamped association, coordinated-turn EKF and inverse-Wishart extent |
 
 All four modes run on a CPU with NumPy and SciPy. The neural tracker includes
 [weights trained on synthetic data](training/). Each tracker handles one
 planar sensor independently. This package has no handover or dataset interface.
 
-The ETT source link requires repository access. This implementation uses
-the [individual-return model of Meyer and Williams](https://arxiv.org/abs/2103.11279)
-and removes the source's averaging between association passes.
+ETT uses the [individual-return model of Meyer and Williams](https://arxiv.org/abs/2103.11279).
+The MATLAB reference uses particles. This Python version uses analytical
+state and extent updates and passes association messages without averaging.
 See the [filter guide](docs/filters.md) for the adaptations and numerical checks.
 
 ## Get started

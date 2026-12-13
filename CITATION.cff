@@ -36,13 +36,21 @@ references:
     commit: "0a54dc85dceae5387015d4c10fe2dd81f0cc97ea"
     notes: "Source for the NE_BP graph network and two-pass association."
   - type: software
+    title: "EOT-TSP-21"
+    authors:
+      - family-names: Meyer
+        given-names: Florian
+    repository-code: "https://github.com/meyer-ucsd/EOT-TSP-21"
+    commit: "c20402f637e9ac7775c3b6973076d7aab58b66f4"
+    notes: "Upstream source for ETT."
+  - type: software
     title: "EO_Target_Handover"
     authors:
       - family-names: Bai
         given-names: Liping
     repository-code: "https://github.com/BaiLiping/EO_Target_Handover"
     commit: "06436511b8ba2e53df1ed80cfbd1ff7cc667d36d"
-    notes: "Private EOT implementation of ETT. BP Filters uses undamped association."
+    notes: "Intermediate Python EKF adaptation for ETT (private). BP Filters uses undamped association."
 keywords:
   - multi-object tracking
   - belief propagation
