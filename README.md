@@ -6,6 +6,7 @@ measurements or supply your own positions, ranges and bearings.
 
 [Implementations](bp_filters/filters/) · [Filter guide](docs/filters.md) ·
 [Simulations](simulation/) · [Neural training](training/) ·
+[Version 1.1](https://github.com/BaiLiping/BP_Filters/releases/tag/v1.1) ·
 [Citation](CITATION.cff) · [MIT license](LICENSE)
 
 ## Filters and sources

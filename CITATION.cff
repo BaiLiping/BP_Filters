@@ -5,8 +5,11 @@ title: "BP Filters"
 authors:
   - family-names: Bai
     given-names: Liping
+version: "1.1"
+date-released: "2026-12-13"
 license: MIT
 repository-code: "https://github.com/BaiLiping/BP_Filters"
+url: "https://github.com/BaiLiping/BP_Filters/releases/tag/v1.1"
 references:
   - type: software
     title: "BPTargetHandover"
