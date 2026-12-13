@@ -80,8 +80,9 @@ to evaluate every pair in the field of view.
 
 ### Inputs and differences from the point-target source
 
-The starting points are [TrackerBP.py](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP.py)
-and the [centralized EKF](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP_centralized_EKF.py).
+Both modes adapt [BaiLiping/BPTargetHandover](https://github.com/BaiLiping/BPTargetHandover)
+to a single sensor. BP-EKF follows [`TrackerBP_centralized_EKF.py`](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP_centralized_EKF.py).
+BP-PF follows [`TrackerBP.py`](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP.py).
 The underlying message passing is described by
 [Meyer et al.](https://doi.org/10.1109/JPROC.2018.2789427).
 
@@ -101,11 +102,16 @@ The underlying message passing is described by
 
 ## Neural enhanced BP
 
-[NEBP](../bp_filters/filters/nebp.py) follows
-[Liang and Meyer](https://arxiv.org/abs/2212.08340), equations 31–40, and
-the [NEBPMOT implementation](https://github.com/Peterbotliang/NEBPMOT/tree/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea).
-It inherits particle prediction, conditional likelihoods and resampling from
-BP-PF. The following operations replace the association stage.
+[NEBP](../bp_filters/filters/nebp.py) adapts
+[Peterbotliang/NEBPMOT](https://github.com/Peterbotliang/NEBPMOT)
+and follows [Liang and Meyer](https://arxiv.org/abs/2212.08340), equations 31–40.
+The graph updates come from [`utils/gnn.py`](https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/gnn.py)
+and the two-pass association from [`utils/sequential_bp.py`](https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/sequential_bp.py).
+The compact feature encoder and [simulation-trained weights](../training/)
+are specific to BP Filters.
+
+NEBP inherits particle prediction, conditional likelihoods and resampling
+from BP-PF. The following operations replace the association stage.
 
 1. Solve the ordinary graph. Build motion features from position, velocity,
    covariance and confidence. Pair them with the appearance embeddings.
@@ -134,7 +140,12 @@ to the input features and network width for simulation.
 
 ## Extended target tracking
 
-[ETT-D](../bp_filters/filters/ett_d.py) operates on individual radar returns.
+[ETT-D](../bp_filters/filters/ett_d.py) adapts the single-sensor `EOTFilterEKF`
+in [BaiLiping/EO_Target_Handover](https://github.com/BaiLiping/EO_Target_Handover/blob/06436511b8ba2e53df1ed80cfbd1ff7cc667d36d/Filters/EOT/distributed_EOT/EOT_Filter_EKF.py)
+(`Filters/EOT/distributed_EOT/EOT_Filter_EKF.py`, private).
+The upstream `associate_bp` averages successive measurement messages.
+Here [`ReturnGraph.solve`](../bp_filters/util/extended_association.py)
+uses each new message directly, including the last pass.
 The graph follows the measurement-oriented model in
 [Meyer and Williams](https://arxiv.org/abs/2103.11279). This variant uses
 analytical EKF and inverse-Wishart updates. It keeps one tracker per sensor.

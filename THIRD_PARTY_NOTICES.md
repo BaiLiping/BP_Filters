@@ -1,28 +1,39 @@
 # Source acknowledgments
 
+## BP-EKF and BP-PF
+
 The point-target implementations follow [Bai et al.](https://doi.org/10.1109/GLOBECOM59602.2025.11432274)
 and Liping Bai's
 [BPTargetHandover](https://github.com/BaiLiping/BPTargetHandover/tree/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd)
 (Copyright © 2025 Liping Bai, MIT). That project credits
 [Meyer et al.](https://github.com/meyer-ucsd/MTT-PIEEE-18).
+
+- BP-EKF adapts [`TrackerBP_centralized_EKF.py`](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP_centralized_EKF.py).
+- BP-PF adapts [`TrackerBP.py`](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP.py).
+
 The implementation here shares the association and existence updates across
 the two state representations. The [filter guide](docs/filters.md) explains
 the numerical and modeling choices.
 
-The planar scenarios, GOSPA implementation, tests, packaging and plotting
-workflow adapt [RFS Filters](https://github.com/BaiLiping/RFS_Filters/tree/917907794d6a62484ca12aa8d18f3ce591d93402)
-(Copyright © 2022–2026 Liping Bai, MIT). The [project license](LICENSE)
-contains the MIT terms. The extended filter uses the individual-return
-association model of [Meyer and Williams](https://arxiv.org/abs/2103.11279)
-with analytical Gaussian and inverse-Wishart updates.
+## ETT-D
 
-## Neural enhanced belief propagation
+ETT-D adapts Liping Bai's `EOTFilterEKF` from
+[BaiLiping/EO_Target_Handover](https://github.com/BaiLiping/EO_Target_Handover/blob/06436511b8ba2e53df1ed80cfbd1ff7cc667d36d/Filters/EOT/distributed_EOT/EOT_Filter_EKF.py)
+(`Filters/EOT/distributed_EOT/EOT_Filter_EKF.py`, private).
+It combines the individual-return association model of
+[Meyer and Williams](https://arxiv.org/abs/2103.11279) with analytical
+Gaussian and inverse-Wishart updates. This version removes the upstream
+averaging between association passes. It runs independently of the source
+repository.
+
+## NEBP
 
 The graph network and two-pass update adapt Mingchao Liang's
 [NEBPMOT](https://github.com/Peterbotliang/NEBPMOT/tree/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea),
-in particular the directed edge and node operations in `utils/gnn.py` and
-the correction of the association factors in `utils/sequential_bp.py`.
-This project trains its own weights on simulated measurements.
+in particular the directed edge and node operations in [`utils/gnn.py`](https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/gnn.py)
+and the correction of the association factors in [`utils/sequential_bp.py`](https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/sequential_bp.py).
+See [Liang and Meyer](https://arxiv.org/abs/2212.08340) for the method.
+BP Filters [trains its own weights](training/README.md) on simulated measurements.
 The following notice applies to the upstream work.
 
 ```text
@@ -49,7 +60,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## MATLAB tracking reference
+## Simulation and package layout
+
+The planar scenarios, GOSPA implementation, tests, packaging and plotting
+workflow adapt [RFS Filters](https://github.com/BaiLiping/RFS_Filters/tree/917907794d6a62484ca12aa8d18f3ce591d93402)
+(Copyright © 2022–2026 Liping Bai, MIT). The [project license](LICENSE)
+contains the MIT terms.
+
+### MATLAB tracking reference
 
 The original RFS Filters project credited Ángel F. García-Fernández's
 [MTT](https://github.com/Agarciafernandez/MTT) for its MATLAB-to-Python

@@ -1,4 +1,8 @@
-"""One point-target BP scan, independent of the continuous state representation."""
+"""One point-target BP scan, independent of the continuous state representation.
+
+Shared recursion adapted from TrackerBP.py and TrackerBP_centralized_EKF.py
+in BaiLiping/BPTargetHandover. The bp_pf and bp_ekf modules link to each source.
+"""
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence

@@ -1,4 +1,8 @@
-"""Train the detection and association heads on independent synthetic graphs."""
+"""Train the detection and association heads on independent synthetic graphs.
+
+The network adapts utils/gnn.py from Peterbotliang/NEBPMOT to simulated
+appearance features. This trainer produces BP Filters' own weights.
+"""
 
 import argparse
 from pathlib import Path

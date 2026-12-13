@@ -1,4 +1,8 @@
-"""Belief propagation with a Gaussian state and an extended Kalman update."""
+"""Belief propagation with a Gaussian state and an extended Kalman update.
+
+Single-sensor adaptation of Liping Bai's TrackerBP_EKF in BPTargetHandover.
+https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP_centralized_EKF.py
+"""
 
 import numpy as np
 

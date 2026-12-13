@@ -1,4 +1,10 @@
-"""NEBPMOT adapted to the same point detections and particles as BP-PF."""
+"""Neural enhanced BP adapted from Mingchao Liang's NEBPMOT.
+
+The two BP passes and directed graph updates follow the files below.
+This implementation uses BP-PF particles and weights trained on synthetic graphs.
+https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/sequential_bp.py
+https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/gnn.py
+"""
 
 from dataclasses import replace
 from pathlib import Path

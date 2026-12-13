@@ -1,5 +1,9 @@
 """Individual-return belief propagation for ETT-D.
 
+Adapted from EOTFilterEKF.associate_bp in BaiLiping/EO_Target_Handover
+(private). This version passes the raw measurement messages to the next
+iteration and to the final update.
+
 Each row represents one existing or candidate track. A candidate is tied to
 its own return and may also explain returns with smaller column indices.
 """

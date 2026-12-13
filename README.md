@@ -8,22 +8,34 @@ measurements or supply your own positions, ranges and bearings.
 [Simulations](simulation/) · [Neural training](training/) ·
 [Citation](CITATION.cff) · [MIT license](LICENSE)
 
-| Mode | Measurements per object per scan | State update |
-| --- | --- | --- |
-| [`bp-ekf`](bp_filters/filters/bp_ekf.py) | At most one | Extended Kalman filter with a mixture over assignments |
-| [`bp-pf`](bp_filters/filters/bp_pf.py) | At most one | Weighted particles with systematic resampling |
-| [`nebp`](bp_filters/filters/nebp.py) | At most one, optionally with score and appearance | Particle BP, graph neural network, second BP pass |
-| [`ett-d`](bp_filters/filters/ett_d.py) | Several individual returns | Undamped BP, coordinated-turn EKF and inverse-Wishart extent |
+## Filters and sources
+
+Each mode links to its implementation here. The source links point to the
+exact upstream revisions used for the adaptation.
+
+| Mode | Upstream source | Returns per object per scan | Implementation here |
+| --- | --- | --- | --- |
+| [`bp-ekf`](bp_filters/filters/bp_ekf.py) | [BaiLiping/BPTargetHandover · EKF](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP_centralized_EKF.py) | 0 or 1 | Extended Kalman update with a mixture over assignments |
+| [`bp-pf`](bp_filters/filters/bp_pf.py) | [BaiLiping/BPTargetHandover · particles](https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf1dfc22fd4fd/TrackerBP.py) | 0 or 1 | Weighted particles with systematic resampling |
+| [`nebp`](bp_filters/filters/nebp.py) | [Peterbotliang/NEBPMOT · tracker](https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/sequential_bp.py) and [graph network](https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/gnn.py) | 0 or 1 | Particle BP, neural corrections and a second BP pass |
+| [`ett-d`](bp_filters/filters/ett_d.py) | [BaiLiping/EO_Target_Handover · EOT](https://github.com/BaiLiping/EO_Target_Handover/blob/06436511b8ba2e53df1ed80cfbd1ff7cc667d36d/Filters/EOT/distributed_EOT/EOT_Filter_EKF.py) (private) | 0 or more | Undamped association, coordinated-turn EKF and inverse-Wishart extent |
 
 All four modes run on a CPU with NumPy and SciPy. The neural tracker includes
 [weights trained on synthetic data](training/). Each tracker handles one
 planar sensor independently. This package has no handover or dataset interface.
 
+The ETT-D source link requires repository access. This implementation uses
+the [individual-return model of Meyer and Williams](https://arxiv.org/abs/2103.11279)
+and removes the source's averaging between association passes.
+See the [filter guide](docs/filters.md) for the adaptations and numerical checks.
+
 ## Get started
 
-From the repository root, use Python 3.10 or newer.
+Use Python 3.10 or newer.
 
 ```bash
+git clone https://github.com/BaiLiping/BP_Filters.git
+cd BP_Filters
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e ".[plot]"
@@ -108,10 +120,8 @@ The optional `train` extra enables the PyTorch parity test and
 [filters/__init__.py](bp_filters/filters/__init__.py) and test its measurement
 model, empty scans and reporting behavior.
 
-## Acknowledgments
+## Citation and credits
 
-Classical BP follows [BPTargetHandover](https://github.com/BaiLiping/BPTargetHandover).
-The neural mode adapts [Liang and Meyer's NEBPMOT](https://github.com/Peterbotliang/NEBPMOT).
-ETT-D uses the individual-return formulation of
-[Meyer and Williams](https://arxiv.org/abs/2103.11279).
-See [third-party notices](THIRD_PARTY_NOTICES.md) and [CITATION.cff](CITATION.cff).
+See [CITATION.cff](CITATION.cff) for software references and
+[source acknowledgments](THIRD_PARTY_NOTICES.md) for the original
+implementations, associated papers and license notices.

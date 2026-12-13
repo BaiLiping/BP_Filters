@@ -1,4 +1,9 @@
-"""Single-sensor ETT-D with a coordinated-turn EKF and inverse-Wishart extents."""
+"""Single-sensor ETT-D with a coordinated-turn EKF and inverse-Wishart extents.
+
+Adapted from Liping Bai's EOTFilterEKF in EO_Target_Handover (private).
+Here each association pass replaces the messages directly without averaging.
+https://github.com/BaiLiping/EO_Target_Handover/blob/06436511b8ba2e53df1ed80cfbd1ff7cc667d36d/Filters/EOT/distributed_EOT/EOT_Filter_EKF.py
+"""
 
 from collections.abc import Sequence
 from dataclasses import dataclass

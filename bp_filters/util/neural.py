@@ -1,5 +1,8 @@
 """NumPy inference for the compact, simulation-trained NEBPMOT graph network.
 
+The graph operations follow DA_GNN in Peterbotliang/NEBPMOT.
+https://github.com/Peterbotliang/NEBPMOT/blob/0a54dc85dceae5387015d4c10fe2dd81f0cc97ea/utils/gnn.py
+
 The weight names follow the PyTorch training module. No Python objects are
 deserialized. Models contain only float32 arrays with a fixed set of shapes.
 """

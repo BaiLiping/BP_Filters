@@ -1,4 +1,8 @@
-"""Sum-product association for point targets with uncertain existence."""
+"""Sum-product association for point targets with uncertain existence.
+
+Based on compute_kappa_iota in BaiLiping/BPTargetHandover's TrackerBP.py
+and TrackerBP_centralized_EKF.py. Both backends use this solver.
+"""
 
 from dataclasses import dataclass
 
