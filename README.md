@@ -34,7 +34,10 @@ See the [filter guide](docs/filters.md) for the adaptations and numerical checks
 
 ## Get started
 
-Use Python 3.10 or newer.
+Use Python 3.10 or newer and Git. Installation fetches the pinned
+[Bayesian Filter](https://github.com/BaiLiping/Bayesian_Filter/tree/v0.1.0)
+package for motion, radar geometry, Gaussian updates, resampling, point-target
+association and GOSPA. The tracker interfaces and extended-object model live here.
 
 ```bash
 git clone https://github.com/BaiLiping/BP_Filters.git

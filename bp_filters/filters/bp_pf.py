@@ -8,6 +8,7 @@ BaiLiping/BPTargetHandover (TrackerBP.py).
 """
 
 import numpy as np
+from bayesian_filter.distributions import systematic
 
 from ..model import BPParameters, Model, Radar
 from ..util.kinematics import Gate, Observations
@@ -60,10 +61,7 @@ class BPPF(PointBP):
             mean = weights @ particles
             centered = particles - mean
             cov = (centered.T * weights) @ centered
-            cdf = np.cumsum(weights)
-            cdf[-1] = 1.0
-            samples = (np.arange(self.num_particles) + self.rng.random()) / self.num_particles
-            selected = np.searchsorted(cdf, samples, side="right")
+            selected = systematic(weights, self.rng)
             return State(mean, cov, particles[selected])
 
         return Alternatives(likelihood, combine)

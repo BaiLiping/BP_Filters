@@ -12,7 +12,11 @@ from an extended object can create several tracks on the same object.
 
 Start at [`PointBP.step`](../bp_filters/filters/point.py). Both backends
 use the same [motion and observation models](../bp_filters/util/kinematics.py)
-and [association solver](../bp_filters/util/association.py).
+and [association adapter](../bp_filters/util/association.py). They use
+[Bayesian Filter](https://github.com/BaiLiping/Bayesian_Filter/tree/v0.1.0/bayesian_filter)
+for the constant-velocity transition, sensor geometry, Gaussian conditioning,
+systematic resampling, sum-product messages and GOSPA. BP_Filters sets the
+clutter and birth odds, updates existence and selects the state representation.
 
 1. Predict a constant-velocity state `[x, y, vx, vy]` or
    `[x, y, z, vx, vy, vz]` and multiply existence by the survival

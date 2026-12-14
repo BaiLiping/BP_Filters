@@ -8,6 +8,7 @@ BaiLiping/BPTargetHandover's TrackerBP.py and TrackerBP_centralized_EKF.py.
 from dataclasses import dataclass
 
 import numpy as np
+from bayesian_filter.association import sum_product
 
 from ..model import BPParameters
 
@@ -30,14 +31,6 @@ class Association:
     converged: bool
 
 
-def _others(values: np.ndarray) -> np.ndarray:
-    """Row sums excluding each recipient, without subtracting nearly equal numbers."""
-    sums = np.zeros_like(values)
-    sums[:, 1:] = np.cumsum(values[:, :-1], axis=1)
-    sums[:, :-1] += np.cumsum(values[:, :0:-1], axis=1)[:, ::-1]
-    return sums
-
-
 def associate(
     miss: np.ndarray,
     hit: np.ndarray,
@@ -49,48 +42,22 @@ def associate(
     miss[i] = 1 - r_i p_D, hit[i,j] = r_i p_D L_ij / clutter_density,
     birth_odds[j] = detected birth intensity / clutter intensity.
     """
-    miss = np.asarray(miss, dtype=float)
-    hit = np.asarray(hit, dtype=float)
     birth_odds = np.asarray(birth_odds, dtype=float)
-    if miss.ndim != 1 or birth_odds.ndim != 1 or hit.shape != (miss.size, birth_odds.size):
-        raise ValueError("Expected N misses, N × M hits and M birth odds")
-    if not (np.all(miss > 0) and np.all(hit >= 0) and np.all(birth_odds >= 0)) or not all(
-        np.isfinite(array).all() for array in (miss, hit, birth_odds)
-    ):
-        raise ValueError("BP needs finite nonnegative factors and strictly positive misses")
-
+    if not np.all(birth_odds >= 0):
+        raise ValueError("Birth odds must be nonnegative")
+    # BP expresses edge weights in clutter units. An unused observation
+    # can be clutter (weight 1) or a new track (weight birth_odds).
     xi = 1 + birth_odds
-    edges = hit > 0
-    nu = edges.astype(float)
-    phi = np.zeros_like(hit)
-    iterations = 0
-    converged = True
-    if edges.any():
-        for _ in range(params.max_iterations):
-            iterations += 1
-            phi = hit / (miss[:, None] + _others(hit * nu))
-            updated = edges / (xi + _others(phi.T).T)
-            # Relative change is important when competition drives nu close to zero.
-            delta = np.max(np.abs(updated - nu) / np.where(edges, updated, 1.0))
-            nu = updated
-            if delta <= params.tolerance:
-                break
-        else:
-            converged = False
-
-    weighted = hit * nu
-    assigned = weighted / (miss + weighted.sum(axis=1))[:, None]
-    # The two sides can disagree if the iteration limit was reached. Give
-    # excess column mass back to misses so every detection is used at most once.
-    assigned /= np.maximum(1.0, assigned.sum(axis=0))
-    unused = np.maximum(0.0, 1 - assigned.sum(axis=0))
+    result = sum_product(
+        miss, hit, xi, max_iterations=params.max_iterations, tolerance=params.tolerance
+    )
     return Association(
-        miss=np.maximum(0.0, 1 - assigned.sum(axis=1)),
-        hit=assigned,
-        birth=unused * (birth_odds / xi),
-        unused=unused,
-        to_measurement=phi,
-        to_track=nu,
-        iterations=iterations,
-        converged=converged,
+        miss=result.miss,
+        hit=result.hit,
+        birth=result.unused * (birth_odds / xi),
+        unused=result.unused,
+        to_measurement=result.to_measurement,
+        to_track=result.to_track,
+        iterations=result.iterations,
+        converged=result.converged,
     )

@@ -5,6 +5,8 @@ https://github.com/BaiLiping/BPTargetHandover/blob/d78dbc7835b4c59a64b4db4fa0ccf
 """
 
 import numpy as np
+from bayesian_filter.association import gaussian_likelihood
+from bayesian_filter.filters import condition_gaussian, predict_moments
 
 from ..util.kinematics import Gate, Observations, symmetric
 from .point import Alternatives, PointBP, State
@@ -14,21 +16,20 @@ class BPEKF(PointBP):
     """Moment-match the missed-detection and conditional EKF posteriors."""
 
     def predict(self, state: State, transition: np.ndarray, noise: np.ndarray) -> State:
-        covariance = transition @ state.covariance @ transition.T + noise @ noise.T
-        return State(transition @ state.mean, symmetric(covariance))
+        mean, covariance = predict_moments(
+            state.mean, state.covariance, transition, noise @ noise.T
+        )
+        return State(mean, symmetric(covariance))
 
     def alternatives(self, state: State, scan: Observations, gate: Gate) -> Alternatives:
         h, s = gate.jacobian, gate.covariance
-        normalizer = (2 * np.pi) ** (self.model.dimensions / 2) * np.sqrt(np.linalg.det(s))
-        likelihood = np.exp(-0.5 * gate.distance_sq) / normalizer
-        gain = np.linalg.solve(s, h @ state.covariance).T
+        likelihood = gaussian_likelihood(gate.distance_sq, s)
+        gain, updated = condition_gaussian(state.covariance, h, scan.noise, s)
         shifts = gate.innovation @ gain.T
-        # Joseph form, shared by all detections at this linearization.
-        residual = np.eye(len(state.mean)) - gain @ h
-        updated = residual @ state.covariance @ residual.T + gain @ scan.noise @ gain.T
 
         def combine(miss: float, hits: np.ndarray) -> State:
-            shift = hits @ shifts
+            # Symmetric hypotheses should cancel even with fused BLAS dot products.
+            shift = np.sum(hits[:, None] * shifts, axis=0)
             # Within-hypothesis covariance plus the spread of conditional means.
             covariance = miss * state.covariance + hits.sum() * updated
             covariance += (shifts.T * hits) @ shifts - np.outer(shift, shift)

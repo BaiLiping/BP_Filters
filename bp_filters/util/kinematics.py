@@ -3,6 +3,10 @@
 from dataclasses import dataclass
 
 import numpy as np
+from bayesian_filter.association import mahalanobis_squared
+from bayesian_filter.filters import symmetric as symmetric
+from bayesian_filter.measurement import innovation, spherical
+from bayesian_filter.motion import ConstantVelocity
 
 from ..model import Detection, Model, Radar
 
@@ -11,29 +15,14 @@ def motion(
     dt: float, acceleration_std: float, dimensions: int = 2
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return F and a rectangular factor B of Q = B Bᵀ."""
-    if not 0 < dt < np.inf:
-        raise ValueError("dt must be positive and finite")
-    if type(dimensions) is not int or dimensions not in (2, 3):
-        raise ValueError("dimensions must be 2 or 3")
-    axes = np.eye(dimensions)
-    transition = np.eye(2 * dimensions)
-    transition[:dimensions, dimensions:] = dt * axes
-    gain = np.vstack((0.5 * dt**2 * axes, dt * axes))
-    return transition, acceleration_std * gain
-
-
-def symmetric(matrix: np.ndarray) -> np.ndarray:
-    return (matrix + matrix.T) / 2
+    model = ConstantVelocity(dimensions, acceleration_std)
+    return model.matrix(dt), model.noise_factor(dt)
 
 
 def polar(position: np.ndarray, radar: Radar) -> np.ndarray:
     """Range and azimuth, with elevation above the horizontal in 3D."""
-    delta = position - radar.position
-    x, y = delta[..., 0], delta[..., 1]
-    values = [np.linalg.norm(delta, axis=-1), np.arctan2(y, x)]
-    if radar.dimensions == 3:
-        values.append(np.arctan2(delta[..., 2], np.hypot(x, y)))
-    return np.stack(values, axis=-1)
+    values, _, _ = spherical(position - radar.position, derivatives=False)
+    return values
 
 
 def radar_covariance(position: np.ndarray, radar: Radar) -> np.ndarray:
@@ -99,9 +88,7 @@ class Observations:
     def residual(self, z: np.ndarray, position: np.ndarray) -> np.ndarray:
         if self.radar is None:
             return z - position
-        delta = z - polar(position, self.radar)
-        delta[..., 1] = (delta[..., 1] + np.pi) % (2 * np.pi) - np.pi
-        return delta
+        return innovation(z, polar(position, self.radar))
 
     def gate(self, mean: np.ndarray, covariance: np.ndarray) -> Gate | None:
         """Return None outside the field of view, where a miss carries no evidence."""
@@ -109,19 +96,12 @@ class Observations:
         h = np.eye(d, 2 * d)
         if self.radar is not None:
             diff = mean[:d] - self.radar.position
-            r = np.linalg.norm(diff)
-            rho = np.linalg.norm(diff[:2])
-            if rho < 1e-9 or r > self.radar.max_range:
+            values, jacobian, valid = spherical(diff)
+            if not valid or np.linalg.norm(diff[:2]) < 1e-9 or values[0] > self.radar.max_range:
                 return None
-            h[0, :d] = diff / r
-            x, y = diff[:2]
-            h[1, :2] = np.array([-y, x]) / rho**2
-            if d == 3:
-                z = diff[2]
-                h[2, :3] = np.array([-x * z / rho, -y * z / rho, rho]) / r**2
+            h[:, :d] = jacobian
         innovation = self.residual(self.values, mean[:d])
         s = h @ covariance @ h.T + self.noise
-        whitened = np.linalg.solve(np.linalg.cholesky(s), innovation.T)
-        distance_sq = np.sum(whitened**2, axis=0)
+        distance_sq = mahalanobis_squared(innovation, s)
         indices = np.flatnonzero(distance_sq <= self.model.gate)
         return Gate(indices, innovation[indices], h, s, distance_sq[indices])

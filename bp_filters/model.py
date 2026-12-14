@@ -5,6 +5,7 @@ from dataclasses import KW_ONLY, dataclass
 from math import cos, isfinite, pi
 
 import numpy as np
+from bayesian_filter.measurement import from_spherical
 from numpy.typing import ArrayLike
 
 
@@ -143,12 +144,7 @@ class Radar:
             raise ValueError(
                 "Range, azimuth and optional elevation must match radar dimensions"
             )
-        radius, az = z[..., 0], z[..., 1]
-        horizontal = radius if self.dimensions == 2 else radius * np.cos(z[..., 2])
-        offsets = [horizontal * np.cos(az), horizontal * np.sin(az)]
-        if self.dimensions == 3:
-            offsets.append(radius * np.sin(z[..., 2]))
-        return self.position + np.stack(offsets, axis=-1)
+        return from_spherical(z, self.position)
 
     def cartesian(self, observation: RangeBearing) -> Detection:
         p = self.positions(observation.coordinates)
